@@ -1,0 +1,2814 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Life Quest - Códice de Misiones</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cinzel (Medieval/Fantasía) & Crimson Pro / Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Medieval/RPG Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- D3.js for Radar Chart -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- Tone.js for procedural sound effects & ambient BGM -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        medieval: ['Cinzel', 'serif'],
+                        lore: ['Crimson Pro', 'serif'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        abyss: '#0a090d',
+                        obsidian: '#131118',
+                        stone: '#1c1924',
+                        iron: '#2e2938',
+                        gold: {
+                            light: '#f3d078',
+                            DEFAULT: '#c89d3c',
+                            dark: '#856218',
+                        },
+                        crimson: {
+                            DEFAULT: '#8b1e24',
+                            glow: '#d93841',
+                        },
+                        arcane: '#3b82f6',
+                        emerald: '#10b981',
+                    },
+                    backgroundImage: {
+                        'dark-texture': "radial-gradient(circle at 50% 0%, #241e30 0%, #0a090d 75%)",
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Dark Fantasy Scrollbar & Ornate Styling */
+        body {
+            background-color: #0a090d;
+            color: #e2dcd5;
+            overflow-x: hidden;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a090d;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e2938;
+            border: 1px solid #856218;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #c89d3c;
+        }
+
+        .ornate-border {
+            border: 1px solid #3a3246;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8), 0 4px 15px rgba(0, 0, 0, 0.6);
+            position: relative;
+        }
+
+        .ornate-border-gold {
+            border: 1px solid #856218;
+            box-shadow: inset 0 0 25px rgba(200, 157, 60, 0.08), 0 4px 20px rgba(0, 0, 0, 0.8);
+        }
+
+        /* Corner flourishes for cards */
+        .corner-flourish::before,
+        .corner-flourish::after {
+            content: '❖';
+            position: absolute;
+            color: #856218;
+            font-size: 10px;
+            opacity: 0.7;
+            pointer-events: none;
+        }
+        .corner-flourish::before { top: 4px; left: 6px; }
+        .corner-flourish::after { bottom: 4px; right: 6px; }
+
+        .tab-active {
+            background: linear-gradient(180deg, rgba(200, 157, 60, 0.2) 0%, rgba(133, 98, 24, 0.05) 100%);
+            border-bottom: 2px solid #c89d3c;
+            color: #f3d078;
+            text-shadow: 0 0 10px rgba(200, 157, 60, 0.5);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 8px rgba(200, 157, 60, 0.2); }
+            50% { box-shadow: 0 0 16px rgba(200, 157, 60, 0.5); }
+        }
+        .glow-effect {
+            animation: pulseGlow 3s infinite;
+        }
+
+        /* Custom Checkbox */
+        .quest-checkbox {
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border: 2px solid #856218;
+            background-color: #0a090d;
+            border-radius: 4px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+        .quest-checkbox:hover:not(:disabled) {
+            border-color: #f3d078;
+            box-shadow: 0 0 8px rgba(243, 208, 120, 0.4);
+        }
+        .quest-checkbox:checked {
+            background-color: #856218;
+            border-color: #f3d078;
+        }
+        .quest-checkbox:checked::after {
+            content: '⚔';
+            color: #fff;
+            font-size: 13px;
+        }
+        .quest-checkbox:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* Mobile App Native Enhancements (< 768px) */
+        @media (max-width: 767px) {
+            body {
+                padding-bottom: 5.25rem;
+            }
+            .mobile-bottom-nav {
+                box-shadow: 0 -6px 25px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(200, 157, 60, 0.35);
+            }
+            .mobile-nav-active {
+                color: #f3d078 !important;
+                background: radial-gradient(circle at 50% 0%, rgba(200, 157, 60, 0.22) 0%, transparent 75%);
+            }
+            .mobile-nav-active i {
+                transform: translateY(-2px) scale(1.12);
+                filter: drop-shadow(0 0 6px rgba(243, 208, 120, 0.6));
+            }
+            .mobile-sheet-modal {
+                align-items: flex-end !important;
+                padding: 0 !important;
+            }
+            .mobile-sheet-panel {
+                border-bottom-left-radius: 0 !important;
+                border-bottom-right-radius: 0 !important;
+                border-bottom-width: 0 !important;
+                max-height: 88vh !important;
+                animation: slideUpSheet 0.22s ease-out;
+            }
+        }
+
+        @keyframes slideUpSheet {
+            from { transform: translateY(24px); opacity: 0.6; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-dark-texture min-h-screen font-sans antialiased selection:bg-gold-dark selection:text-white">
+
+    <!-- Top Character HUD Header -->
+    <header class="sticky top-0 z-30 bg-obsidian/95 backdrop-blur-md border-b border-iron shadow-2xl">
+        <div class="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex flex-col md:flex-row items-center justify-between gap-2 sm:gap-3">
+            
+            <!-- Character Crest & Title -->
+            <div class="flex items-center gap-2.5 sm:gap-3 w-full md:w-auto justify-between md:justify-start">
+                <div class="flex items-center gap-2.5 sm:gap-3">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-stone border-2 border-gold flex items-center justify-center shadow-inner relative glow-effect flex-shrink-0">
+                        <i class="fa-solid fa-crown text-gold text-base sm:text-xl"></i>
+                        <span id="player-level" class="absolute -bottom-2 bg-crimson border border-gold-light text-white font-medieval text-[10px] sm:text-xs font-bold px-1.5 py-0.2 rounded">
+                            NV. 1
+                        </span>
+                    </div>
+                    <div>
+                        <h1 class="font-medieval text-base sm:text-xl font-bold text-gold-light tracking-wider leading-tight">
+                            Códice del Caminante
+                        </h1>
+                        <p class="font-lore italic text-xs sm:text-sm text-gray-400">Crónicas de la Vida Real</p>
+                    </div>
+                </div>
+
+                <!-- Mobile Compact Gold + Audio Controls -->
+                <div class="flex md:hidden items-center gap-1.5">
+                    <div class="flex items-center gap-1.5 bg-stone px-2.5 py-1.5 rounded-lg border border-gold-dark/60 shadow-inner">
+                        <i class="fa-solid fa-coins text-gold text-xs"></i>
+                        <span id="gold-count-mobile" class="font-medieval font-bold text-gold-light text-xs">50</span>
+                    </div>
+                    <button onclick="toggleBgm()" id="bgm-btn-mobile" class="w-9 h-9 flex items-center justify-center rounded-lg bg-stone border border-iron text-gray-400 active:scale-95 transition-all" title="Música de fondo medieval">
+                        <i id="bgm-icon-mobile" class="fa-solid fa-music text-xs"></i>
+                    </button>
+                    <button onclick="toggleSound()" id="sound-btn" class="w-9 h-9 flex items-center justify-center rounded-lg bg-stone border border-iron text-gold active:scale-95 transition-all" title="Alternar efectos de sonido">
+                        <i id="sound-icon-mobile" class="fa-solid fa-volume-high text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- XP Bar & Desktop Gold Counter -->
+            <div class="flex items-center gap-3 sm:gap-4 w-full md:w-auto justify-between md:justify-end">
+                <!-- XP Progress -->
+                <div class="flex-1 md:w-48">
+                    <div class="flex justify-between text-[11px] sm:text-xs font-medieval text-gray-300 mb-0.5 sm:mb-1">
+                        <span>Experiencia</span>
+                        <span id="xp-text" class="text-gold-light">0 / 100</span>
+                    </div>
+                    <div class="w-full h-2 sm:h-2.5 bg-abyss rounded-full overflow-hidden border border-iron p-0.5">
+                        <div id="xp-bar" class="h-full bg-gradient-to-r from-crimson via-gold-dark to-gold rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Desktop Gold Pouch -->
+                <div class="hidden md:flex items-center gap-2 bg-stone px-3 py-1.5 rounded-lg border border-gold-dark/60 shadow-inner" title="Monedas de Oro">
+                    <i class="fa-solid fa-coins text-gold"></i>
+                    <span id="gold-count" class="font-medieval font-bold text-gold-light text-sm">50</span>
+                </div>
+
+                <!-- Desktop BGM & Sound Toggles -->
+                <div class="hidden md:flex items-center gap-2">
+                    <button onclick="toggleBgm()" id="bgm-btn" class="px-2.5 py-2 rounded-lg bg-stone border border-iron text-gray-400 hover:border-gold transition-colors flex items-center gap-1.5 text-xs font-medieval" title="Activar o silenciar música ambiental">
+                        <i id="bgm-icon" class="fa-solid fa-music"></i>
+                        <span id="bgm-label" class="hidden lg:inline">Música: Off</span>
+                    </button>
+                    <button onclick="toggleSound()" class="p-2 rounded-lg bg-stone border border-iron text-gold hover:border-gold transition-colors" title="Alternar efectos de sonido">
+                        <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main id="main-swipe-area" class="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-8">
+
+        <!-- Desktop Navigation Tabs (Hidden on Mobile < 768px) -->
+        <nav class="hidden md:grid grid-cols-6 bg-obsidian rounded-t-xl border border-b-0 border-iron overflow-hidden mb-6 shadow-lg">
+            <button onclick="switchTab('main')" id="tab-main" class="tab-active py-3.5 px-2.5 font-medieval text-sm font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all">
+                <i class="fa-solid fa-dragon text-crimson-glow"></i>
+                <span>Principales</span>
+                <span id="badge-main" class="hidden lg:inline-block bg-iron text-gray-300 text-xs px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button onclick="switchTab('side')" id="tab-side" class="py-3.5 px-2.5 font-medieval text-sm font-bold tracking-wider text-gray-400 hover:text-gray-200 flex items-center justify-center gap-1.5 transition-all">
+                <i class="fa-solid fa-scroll text-arcane"></i>
+                <span>Secundarias</span>
+                <span id="badge-side" class="hidden lg:inline-block bg-iron text-gray-300 text-xs px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button onclick="switchTab('daily')" id="tab-daily" class="py-3.5 px-2.5 font-medieval text-sm font-bold tracking-wider text-gray-400 hover:text-gray-200 flex items-center justify-center gap-1.5 transition-all">
+                <i class="fa-solid fa-hourglass-half text-emerald"></i>
+                <span>Diarias</span>
+                <span id="badge-daily" class="hidden lg:inline-block bg-iron text-gray-300 text-xs px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button onclick="switchTab('timed')" id="tab-timed" class="py-3.5 px-2.5 font-medieval text-sm font-bold tracking-wider text-gray-400 hover:text-gray-200 flex items-center justify-center gap-1.5 transition-all">
+                <i class="fa-solid fa-fire-flame-curved text-amber-400"></i>
+                <span>Eventos</span>
+                <span id="badge-timed" class="hidden lg:inline-block bg-iron text-gray-300 text-xs px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button onclick="switchTab('training')" id="tab-training" class="py-3.5 px-2.5 font-medieval text-sm font-bold tracking-wider text-gray-400 hover:text-gray-200 flex items-center justify-center gap-1.5 transition-all">
+                <i class="fa-solid fa-dumbbell text-purple-400"></i>
+                <span>Entrenamiento</span>
+            </button>
+            <button onclick="switchTab('stats')" id="tab-stats" class="py-3.5 px-2.5 font-medieval text-sm font-bold tracking-wider text-gray-400 hover:text-gray-200 flex items-center justify-center gap-1.5 transition-all">
+                <i class="fa-solid fa-compass-drafting text-gold"></i>
+                <span>Atributos</span>
+            </button>
+        </nav>
+
+        <!-- Section Header & Contextual Action Buttons -->
+        <div id="section-header" class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6 bg-stone/70 p-3.5 sm:p-4 rounded-xl ornate-border">
+            <div>
+                <h2 id="section-title" class="font-medieval text-lg sm:text-2xl font-bold text-gold-light">Misiones Principales</h2>
+                <p id="section-desc" class="font-lore text-gray-400 text-xs sm:text-base mt-0.5">Forja tu leyenda. Estas gestas definen tu destino a largo plazo y son completamente editables.</p>
+            </div>
+            <div id="section-actions" class="flex flex-wrap gap-2 w-full sm:w-auto">
+                <!-- Injected dynamically based on active tab -->
+            </div>
+        </div>
+
+        <!-- Quests List Container -->
+        <div id="quests-container" class="space-y-3 sm:space-y-4">
+            <!-- Quests rendered here via JS -->
+        </div>
+
+        <!-- Free Training & Habits View -->
+        <div id="training-view" class="hidden space-y-6">
+            <!-- 1. Quick Training Grid ("Grindeo" Repetible) -->
+            <div class="bg-obsidian/95 rounded-xl p-5 ornate-border-gold corner-flourish">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-iron pb-3 mb-4">
+                    <h3 class="font-medieval text-base sm:text-lg font-bold text-gold-light flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-amber-400"></i> Acciones de Entrenamiento Rápido
+                    </h3>
+                    <button onclick="openTrainingModal()" class="px-3 py-1.5 rounded-lg bg-stone hover:bg-iron border border-gold-dark/70 text-gold-light font-medieval text-xs font-bold transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i> Nueva Acción
+                    </button>
+                </div>
+                <div id="quick-training-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- Quick training cards rendered via JS -->
+                </div>
+            </div>
+
+            <!-- 2. Spontaneous Deeds (Quick Log) & 3. Focus/Training Timer -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 2. Quick Log Form -->
+                <div class="bg-obsidian/95 rounded-xl p-5 ornate-border flex flex-col justify-between">
+                    <div>
+                        <h4 class="font-medieval text-base font-bold text-gray-200 border-b border-iron pb-3 mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-feather-pointed text-arcane"></i> Registrar Hazaña Espontánea
+                        </h4>
+                        <form id="spontaneous-form" onsubmit="submitSpontaneousDeed(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Nombre de la Hazaña *</label>
+                                <input type="text" id="deed-title" required placeholder="Ej. Ayudar con una mudanza, resolver un bug crítico..."
+                                    class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-sm text-gray-200 outline-none">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Atributo Principal</label>
+                                    <select id="deed-stat" class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-sm text-gray-200 outline-none">
+                                        <option value="Fuerza">Fuerza</option>
+                                        <option value="Intelecto">Intelecto</option>
+                                        <option value="Sabiduría">Sabiduría</option>
+                                        <option value="Carisma">Carisma</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Intensidad</label>
+                                    <select id="deed-intensity" class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-sm text-gray-200 outline-none">
+                                        <option value="light">Ligera (+15 Atributo / +10 XP)</option>
+                                        <option value="moderate" selected>Moderada (+35 Atributo / +25 XP)</option>
+                                        <option value="intense">Intensa (+70 Atributo / +50 XP)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="pt-2">
+                                <button type="submit" class="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-gold-dark to-gold text-abyss font-medieval font-bold text-xs sm:text-sm hover:brightness-110 transition-all shadow-md flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-scroll"></i> Inscribir Hazaña en la Crónica
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- 3. Focus / Training Live Timer -->
+                <div class="bg-obsidian/95 rounded-xl p-5 ornate-border flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between border-b border-iron pb-3 mb-4">
+                            <h4 class="font-medieval text-base font-bold text-gray-200 flex items-center gap-2">
+                                <i class="fa-solid fa-stopwatch text-emerald"></i> Sesión de Enfoque / Entrenamiento
+                            </h4>
+                            <span id="timer-status-badge" class="px-2 py-0.5 text-[11px] font-medieval rounded bg-stone border border-iron text-gray-400">
+                                En reposo
+                            </span>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-abyss/80 border border-iron rounded-xl p-4 mb-4">
+                            <div class="text-center sm:text-left">
+                                <div id="training-timer-display" class="font-mono text-3xl sm:text-4xl font-bold text-gold-light tracking-wider">
+                                    00:00:00
+                                </div>
+                                <p id="training-reward-preview" class="font-lore text-xs sm:text-sm text-emerald mt-1">
+                                    Recompensa acumulada: +0 Atributo | +0 XP
+                                </p>
+                            </div>
+                            <div class="w-full sm:w-44">
+                                <label class="block font-medieval text-[11px] text-gray-400 uppercase tracking-wider mb-1">Atributo Objetivo</label>
+                                <select id="timer-stat-select" onchange="setTimerStat(this.value)" class="w-full bg-stone border border-iron focus:border-gold rounded-lg px-2.5 py-2 text-sm text-gray-200 outline-none">
+                                    <option value="Fuerza">Fuerza</option>
+                                    <option value="Intelecto" selected>Intelecto</option>
+                                    <option value="Sabiduría">Sabiduría</option>
+                                    <option value="Carisma">Carisma</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="timer-start-btn" onclick="toggleTrainingTimer()" class="flex-1 min-w-[140px] py-3 px-3 rounded-lg bg-emerald/20 hover:bg-emerald/30 border border-emerald text-emerald font-medieval font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-play"></i> Iniciar Entrenamiento
+                        </button>
+                        <button onclick="simulateTenMinutes()" class="py-3 px-3 rounded-lg bg-stone hover:bg-iron border border-iron text-gray-300 font-medieval text-xs transition-all" title="Simular 10 minutos transcurridos">
+                            +10 min
+                        </button>
+                        <button onclick="resetTrainingTimer()" class="py-3 px-3 rounded-lg bg-stone hover:bg-crimson/20 border border-iron hover:border-crimson/60 text-gray-300 hover:text-crimson-glow font-medieval text-xs transition-all flex items-center justify-center gap-1" title="Reiniciar cronómetro a cero">
+                            <i class="fa-solid fa-rotate-left"></i> Reiniciar
+                        </button>
+                        <button id="timer-claim-btn" onclick="claimTrainingSession()" class="flex-1 min-w-[150px] py-3 px-3 rounded-lg bg-gradient-to-r from-gold-dark to-gold text-abyss font-medieval font-bold text-xs sm:text-sm hover:brightness-110 transition-all flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-award"></i> Finalizar y Reclamar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Character Stats & Radar View -->
+        <div id="stats-view" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Radar Chart Panel -->
+                <div class="lg:col-span-7 bg-obsidian/95 rounded-xl p-5 sm:p-6 ornate-border-gold corner-flourish flex flex-col items-center justify-center">
+                    <div class="w-full flex flex-wrap justify-between items-center gap-2 border-b border-iron pb-3 mb-4">
+                        <h3 class="font-medieval text-lg font-bold text-gold-light flex items-center gap-2">
+                            <i class="fa-solid fa-spider text-gold"></i> Telaraña del Alma
+                        </h3>
+                        <span id="archetype-badge" class="px-3 py-1 rounded-full bg-stone border border-gold-dark text-gold-light font-medieval text-xs font-bold tracking-wider">
+                            Clase: Caminante Equilibrado
+                        </span>
+                    </div>
+                    <div id="radar-chart-container" class="w-full max-w-[360px] aspect-square flex items-center justify-center relative">
+                        <!-- D3 SVG Radar Chart injected here -->
+                    </div>
+                    <p class="font-lore italic text-xs sm:text-sm text-gray-400 text-center mt-2">
+                        Cada anillo concéntrico representa un Rango (de <span class="text-gray-300 font-semibold">F</span> en el centro a <span class="text-crimson-glow font-semibold">S</span> en el borde exterior).
+                    </p>
+                </div>
+
+                <!-- Attributes Breakdown & Battle Log -->
+                <div class="lg:col-span-5 flex flex-col gap-6">
+                    <!-- Stat Bars -->
+                    <div class="bg-obsidian/95 rounded-xl p-5 ornate-border space-y-4">
+                        <h3 class="font-medieval text-lg font-bold text-gold-light border-b border-iron pb-2">
+                            <i class="fa-solid fa-shield-halved text-gold mr-2"></i>Atributos Vitales
+                        </h3>
+                        <div id="stat-bars-list" class="space-y-3.5">
+                            <!-- Stat bars rendered via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Recent Chronicle / Log -->
+                    <div class="bg-obsidian/95 rounded-xl p-5 ornate-border flex-1 flex flex-col">
+                        <h3 class="font-medieval text-base font-bold text-gray-300 border-b border-iron pb-2 mb-3">
+                            <i class="fa-solid fa-book-skull text-crimson-glow mr-2"></i>Crónica de Hazañas y Caídas
+                        </h3>
+                        <ul id="chronicle-log" class="space-y-2 text-xs sm:text-sm font-lore text-gray-400 max-h-48 overflow-y-auto pr-1">
+                            <li class="italic text-gray-500">El pergamino aguarda tus primeras acciones...</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Daily & Weekly Progress Panel -->
+            <div class="bg-obsidian/95 rounded-xl p-5 sm:p-6 ornate-border-gold corner-flourish space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-iron pb-3">
+                    <div>
+                        <h3 class="font-medieval text-lg font-bold text-gold-light flex items-center gap-2">
+                            <i class="fa-solid fa-calendar-days text-gold"></i> Progreso Diario y Semanal
+                        </h3>
+                        <p class="font-lore text-xs sm:text-sm text-gray-400">
+                            Registro de experiencia, misiones selladas y monedas obtenidas hoy y en los últimos 7 días.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="streak-badge" class="px-3 py-1 rounded-full bg-stone border border-gold-dark text-gold-light font-medieval text-xs font-bold flex items-center gap-1.5">
+                            <i class="fa-solid fa-fire text-amber-400"></i> Racha: 0 días
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Summary KPI Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="bg-abyss/90 border border-iron rounded-xl p-3.5">
+                        <div class="text-[11px] font-medieval uppercase tracking-wider text-gray-400 mb-1">XP de Hoy</div>
+                        <div id="kpi-today-xp" class="font-medieval text-xl sm:text-2xl font-bold text-gold-light">0 XP</div>
+                        <div id="kpi-today-sub" class="font-lore text-xs text-emerald mt-0.5">0 hazañas completadas</div>
+                    </div>
+                    <div class="bg-abyss/90 border border-iron rounded-xl p-3.5">
+                        <div class="text-[11px] font-medieval uppercase tracking-wider text-gray-400 mb-1">XP Semanal (7d)</div>
+                        <div id="kpi-week-xp" class="font-medieval text-xl sm:text-2xl font-bold text-arcane">0 XP</div>
+                        <div id="kpi-week-avg" class="font-lore text-xs text-gray-400 mt-0.5">Promedio: 0 XP/día</div>
+                    </div>
+                    <div class="bg-abyss/90 border border-iron rounded-xl p-3.5">
+                        <div class="text-[11px] font-medieval uppercase tracking-wider text-gray-400 mb-1">Hazañas Semanales</div>
+                        <div id="kpi-week-quests" class="font-medieval text-xl sm:text-2xl font-bold text-emerald">0</div>
+                        <div id="kpi-today-gold" class="font-lore text-xs text-amber-300 mt-0.5">Oro hoy: +0</div>
+                    </div>
+                    <div class="bg-abyss/90 border border-iron rounded-xl p-3.5">
+                        <div class="text-[11px] font-medieval uppercase tracking-wider text-gray-400 mb-1">Pilar Dominante (7d)</div>
+                        <div id="kpi-week-top-stat" class="font-medieval text-lg sm:text-xl font-bold text-purple-300">—</div>
+                        <div id="kpi-week-top-stat-xp" class="font-lore text-xs text-gray-400 mt-0.5">+0 pts esta semana</div>
+                    </div>
+                </div>
+
+                <!-- Weekly Activity Chart & Today Breakdown -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                    <div class="lg:col-span-8 bg-abyss/80 border border-iron rounded-xl p-4 flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="font-medieval text-xs sm:text-sm font-bold text-gray-200">
+                                <i class="fa-solid fa-chart-column text-gold mr-1.5"></i>Actividad de los Últimos 7 Días (XP Total Ganada)
+                            </span>
+                            <span class="font-lore text-xs text-gray-400">XP General + Atributos</span>
+                        </div>
+                        <div id="weekly-progress-bars" class="grid grid-cols-7 gap-2 sm:gap-3 items-end h-40 pt-4 px-1">
+                            <!-- 7-day bars injected via JS -->
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-4 bg-abyss/80 border border-iron rounded-xl p-4 flex flex-col justify-between">
+                        <div>
+                            <h4 class="font-medieval text-xs sm:text-sm font-bold text-gray-200 border-b border-iron pb-2 mb-3">
+                                <i class="fa-solid fa-sun text-amber-400 mr-1.5"></i>Desglose de Hoy por Pilar
+                            </h4>
+                            <div id="today-stat-breakdown" class="space-y-2.5 text-xs">
+                                <!-- Today per-stat XP injected via JS -->
+                            </div>
+                        </div>
+                        <div class="mt-4 pt-2 border-t border-iron/70 text-[11px] font-lore text-gray-400">
+                            Cada victoria, hito o entrenamiento suma automáticamente a tu historial diario.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Mobile Fixed Bottom Navigation Bar (App Native Style, visible < 768px) -->
+    <nav id="mobile-bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-obsidian/95 backdrop-blur-lg border-t border-gold-dark/60 mobile-bottom-nav">
+        <div class="grid grid-cols-6 h-16">
+            <button onclick="switchTab('main')" id="mob-tab-main" class="mobile-nav-active relative flex flex-col items-center justify-center gap-1 text-gray-400 transition-all active:scale-95">
+                <i class="fa-solid fa-dragon text-base text-crimson-glow transition-transform"></i>
+                <span class="font-medieval text-[10px] font-bold tracking-tight">Gestas</span>
+                <span id="mob-badge-main" class="absolute top-1.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-crimson text-white font-mono text-[9px] font-bold flex items-center justify-center">0</span>
+            </button>
+            <button onclick="switchTab('side')" id="mob-tab-side" class="relative flex flex-col items-center justify-center gap-1 text-gray-400 transition-all active:scale-95">
+                <i class="fa-solid fa-scroll text-base text-arcane transition-transform"></i>
+                <span class="font-medieval text-[10px] font-bold tracking-tight">Contratos</span>
+                <span id="mob-badge-side" class="absolute top-1.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-blue-800 text-blue-100 font-mono text-[9px] font-bold flex items-center justify-center">0</span>
+            </button>
+            <button onclick="switchTab('daily')" id="mob-tab-daily" class="relative flex flex-col items-center justify-center gap-1 text-gray-400 transition-all active:scale-95">
+                <i class="fa-solid fa-hourglass-half text-base text-emerald transition-transform"></i>
+                <span class="font-medieval text-[10px] font-bold tracking-tight">Diarias</span>
+                <span id="mob-badge-daily" class="absolute top-1.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-800 text-emerald-100 font-mono text-[9px] font-bold flex items-center justify-center">0</span>
+            </button>
+            <button onclick="switchTab('timed')" id="mob-tab-timed" class="relative flex flex-col items-center justify-center gap-1 text-gray-400 transition-all active:scale-95">
+                <i class="fa-solid fa-fire-flame-curved text-base text-amber-400 transition-transform"></i>
+                <span class="font-medieval text-[10px] font-bold tracking-tight">Eventos</span>
+                <span id="mob-badge-timed" class="absolute top-1.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-700 text-amber-100 font-mono text-[9px] font-bold flex items-center justify-center">0</span>
+            </button>
+            <button onclick="switchTab('training')" id="mob-tab-training" class="relative flex flex-col items-center justify-center gap-1 text-gray-400 transition-all active:scale-95">
+                <i class="fa-solid fa-dumbbell text-base text-purple-400 transition-transform"></i>
+                <span class="font-medieval text-[10px] font-bold tracking-tight">Entrenar</span>
+            </button>
+            <button onclick="switchTab('stats')" id="mob-tab-stats" class="relative flex flex-col items-center justify-center gap-1 text-gray-400 transition-all active:scale-95">
+                <i class="fa-solid fa-compass-drafting text-base text-gold transition-transform"></i>
+                <span class="font-medieval text-[10px] font-bold tracking-tight">Alma</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Toast Notification Container (Replaces alert) -->
+    <div id="toast-container" class="fixed bottom-20 md:bottom-4 right-3 left-3 md:left-auto md:right-4 z-50 flex flex-col items-center md:items-end gap-2 pointer-events-none"></div>
+
+    <!-- Modal for Creating / Editing Main Quests -->
+    <div id="quest-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4 mobile-sheet-modal">
+        <div class="bg-obsidian border-2 border-gold-dark rounded-xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative corner-flourish max-h-[90vh] overflow-y-auto mobile-sheet-panel">
+            <div class="w-10 h-1 bg-iron rounded-full mx-auto mb-3 md:hidden"></div>
+            <div class="flex justify-between items-center border-b border-iron pb-3 mb-4">
+                <h3 id="modal-title" class="font-medieval text-lg sm:text-xl font-bold text-gold-light">Forjar Gesta Principal</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-crimson-glow text-xl p-1.5">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="quest-form" onsubmit="saveMainQuest(event)" class="space-y-4">
+                <input type="hidden" id="quest-id">
+                
+                <div>
+                    <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Título de la Gesta *</label>
+                    <input type="text" id="quest-title" required placeholder="Ej. Dominar el Arte de la Alquimia (Programación)" 
+                        class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-gray-200 outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Crónica / Descripción</label>
+                    <textarea id="quest-desc" rows="2" placeholder="Detalles de esta gran empresa..." 
+                        class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-gray-200 font-lore text-base outline-none"></textarea>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Rango de Peligro</label>
+                        <select id="quest-rank" class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-gray-200 outline-none font-medieval text-sm">
+                            <option value="E">Rango E (Trivial - 50 XP)</option>
+                            <option value="D">Rango D (Fácil - 100 XP)</option>
+                            <option value="C" selected>Rango C (Moderado - 200 XP)</option>
+                            <option value="B">Rango B (Difícil - 350 XP)</option>
+                            <option value="A">Rango A (Heroico - 500 XP)</option>
+                            <option value="S">Rango S (Legendario - 1000 XP)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Atributo Principal</label>
+                        <select id="quest-stat" class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-gray-200 outline-none text-sm">
+                            <option value="Intelecto">Intelecto (Estudio/Mente)</option>
+                            <option value="Fuerza">Fuerza (Físico/Salud)</option>
+                            <option value="Sabiduría">Sabiduría (Disciplina/Orden)</option>
+                            <option value="Carisma">Carisma (Social/Liderazgo)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Subtasks / Milestones -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="block font-medieval text-xs text-gold uppercase tracking-wider">Hitos / Pasos de la Gesta</label>
+                        <button type="button" onclick="addSubtaskInput()" class="text-xs text-gold-light hover:underline flex items-center gap-1">
+                            <i class="fa-solid fa-plus"></i> Añadir Hito
+                        </button>
+                    </div>
+                    <div id="subtasks-inputs" class="space-y-2 max-h-40 overflow-y-auto pr-1">
+                        <!-- Dynamic subtask inputs -->
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-4 border-t border-iron">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg bg-stone hover:bg-iron text-gray-300 font-medieval text-sm transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-lg bg-gradient-to-r from-gold-dark to-gold text-abyss font-medieval font-bold text-sm hover:brightness-110 transition-all shadow-lg">
+                        Sellar Pergamino
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Creating Limited-Time Events -->
+    <div id="timed-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4 mobile-sheet-modal">
+        <div class="bg-obsidian border-2 border-amber-600/80 rounded-xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative corner-flourish max-h-[90vh] overflow-y-auto mobile-sheet-panel">
+            <div class="w-10 h-1 bg-iron rounded-full mx-auto mb-3 md:hidden"></div>
+            <div class="flex justify-between items-center border-b border-iron pb-3 mb-4">
+                <h3 class="font-medieval text-lg sm:text-xl font-bold text-amber-300 flex items-center gap-2">
+                    <i class="fa-solid fa-fire-flame-curved text-amber-400"></i> Convocar Evento Temporal
+                </h3>
+                <button onclick="closeTimedModal()" class="text-gray-400 hover:text-crimson-glow text-xl p-1.5">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="timed-form" onsubmit="saveTimedQuest(event)" class="space-y-4">
+                <div>
+                    <label class="block font-medieval text-xs text-amber-300 uppercase tracking-wider mb-1">Nombre del Evento / Fecha Límite *</label>
+                    <input type="text" id="timed-title" required placeholder="Ej. Pagar los impuestos del reino antes del viernes" 
+                        class="w-full bg-abyss border border-iron focus:border-amber-400 rounded-lg px-3 py-2 text-gray-200 outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-medieval text-xs text-amber-300 uppercase tracking-wider mb-1">Detalles y Consecuencias</label>
+                    <textarea id="timed-desc" rows="2" placeholder="Completar antes de la hora límite otorga +50% de botín..." 
+                        class="w-full bg-abyss border border-iron focus:border-amber-400 rounded-lg px-3 py-2 text-gray-200 font-lore text-base outline-none"></textarea>
+                </div>
+
+                <div>
+                    <label class="block font-medieval text-xs text-amber-300 uppercase tracking-wider mb-1">Fecha y Hora de Caducidad Estricta *</label>
+                    <input type="datetime-local" id="timed-deadline" required 
+                        class="w-full bg-abyss border border-iron focus:border-amber-400 rounded-lg px-3 py-2 text-gray-200 outline-none font-sans text-sm [color-scheme:dark]">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-medieval text-xs text-amber-300 uppercase tracking-wider mb-1">Rango Base</label>
+                        <select id="timed-rank" class="w-full bg-abyss border border-iron focus:border-amber-400 rounded-lg px-3 py-2 text-gray-200 outline-none font-medieval text-sm">
+                            <option value="E">Rango E (50 XP + 50% Bono)</option>
+                            <option value="D">Rango D (100 XP + 50% Bono)</option>
+                            <option value="C" selected>Rango C (200 XP + 50% Bono)</option>
+                            <option value="B">Rango B (350 XP + 50% Bono)</option>
+                            <option value="A">Rango A (500 XP + 50% Bono)</option>
+                            <option value="S">Rango S (1000 XP + 50% Bono)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-medieval text-xs text-amber-300 uppercase tracking-wider mb-1">Atributo Vinculado</label>
+                        <select id="timed-stat" class="w-full bg-abyss border border-iron focus:border-amber-400 rounded-lg px-3 py-2 text-gray-200 outline-none text-sm">
+                            <option value="Sabiduría" selected>Sabiduría (Orden/Finanzas)</option>
+                            <option value="Intelecto">Intelecto (Trámites/Estudio)</option>
+                            <option value="Fuerza">Fuerza (Urgencia Física)</option>
+                            <option value="Carisma">Carisma (Compromiso Social)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-amber-950/30 border border-amber-700/40 rounded-lg p-3 text-xs font-lore text-amber-200/90 flex items-start gap-2.5">
+                    <i class="fa-solid fa-bolt text-amber-400 mt-0.5"></i>
+                    <span><strong>Bono de Celeridad:</strong> Si sellas este evento antes de que la arena del reloj se agote, recibirás un <strong>+50% extra de XP, Oro y puntos de Atributo</strong>. Si caduca, sufrirás una penalización automática.</span>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-4 border-t border-iron">
+                    <button type="button" onclick="closeTimedModal()" class="px-4 py-2 rounded-lg bg-stone hover:bg-iron text-gray-300 font-medieval text-sm transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-lg bg-gradient-to-r from-amber-700 to-amber-500 text-abyss font-medieval font-bold text-sm hover:brightness-110 transition-all shadow-lg">
+                        Iniciar Cuenta Regresiva
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Creating Custom Quick Training Action -->
+    <div id="training-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4 mobile-sheet-modal">
+        <div class="bg-obsidian border-2 border-gold-dark rounded-xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative corner-flourish mobile-sheet-panel">
+            <div class="w-10 h-1 bg-iron rounded-full mx-auto mb-3 md:hidden"></div>
+            <div class="flex justify-between items-center border-b border-iron pb-3 mb-4">
+                <h3 class="font-medieval text-base sm:text-lg font-bold text-gold-light flex items-center gap-2">
+                    <i class="fa-solid fa-bolt text-amber-400"></i> Nueva Acción de Entrenamiento
+                </h3>
+                <button onclick="closeTrainingModal()" class="text-gray-400 hover:text-crimson-glow text-xl p-1.5">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="training-action-form" onsubmit="saveQuickTrainingAction(event)" class="space-y-4">
+                <div>
+                    <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Nombre de la Acción *</label>
+                    <input type="text" id="ta-title" required placeholder="Ej. Práctica de Guitarra, Caminata Matutina..."
+                        class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-gray-200 outline-none text-sm">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Atributo</label>
+                        <select id="ta-stat" class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-gray-200 outline-none text-sm">
+                            <option value="Fuerza">Fuerza</option>
+                            <option value="Intelecto">Intelecto</option>
+                            <option value="Sabiduría">Sabiduría</option>
+                            <option value="Carisma">Carisma</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Puntos Atributo</label>
+                        <input type="number" id="ta-stat-xp" min="5" max="200" value="20" required
+                            class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-gray-200 outline-none text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">XP General</label>
+                        <input type="number" id="ta-xp" min="0" max="200" value="15" required
+                            class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-gray-200 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block font-medieval text-xs text-gold uppercase tracking-wider mb-1">Monedas de Oro</label>
+                        <input type="number" id="ta-gold" min="0" max="100" value="5" required
+                            class="w-full bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2 text-gray-200 outline-none text-sm">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-3 border-t border-iron">
+                    <button type="button" onclick="closeTrainingModal()" class="px-4 py-2 rounded-lg bg-stone hover:bg-iron text-gray-300 font-medieval text-sm transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-gradient-to-r from-gold-dark to-gold text-abyss font-medieval font-bold text-sm hover:brightness-110 transition-all shadow-lg">
+                        Guardar Acción
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal for Custom Confirmation (Replaces confirm()) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-obsidian border border-crimson rounded-xl max-w-sm w-full p-6 shadow-2xl text-center">
+            <i class="fa-solid fa-skull text-crimson-glow text-3xl mb-3"></i>
+            <h3 class="font-medieval text-lg font-bold text-gray-100 mb-2">¿Abandonar esta Gesta?</h3>
+            <p class="font-lore text-gray-400 mb-6">El pergamino será reducido a cenizas y perderás el progreso registrado en esta misión.</p>
+            <div class="flex justify-center gap-3">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-lg bg-stone hover:bg-iron text-gray-300 font-medieval text-sm">
+                    Conservar
+                </button>
+                <button id="confirm-delete-btn" class="px-4 py-2 rounded-lg bg-crimson hover:bg-crimson-glow text-white font-medieval text-sm font-bold">
+                    Quemar Pergamino
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Confirmation of Resetting / Balancing Stats -->
+    <div id="reset-stats-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-obsidian border-2 border-gold-dark rounded-xl max-w-sm w-full p-6 shadow-2xl text-center corner-flourish">
+            <i class="fa-solid fa-scale-balanced text-gold text-3xl mb-3"></i>
+            <h3 class="font-medieval text-lg font-bold text-gold-light mb-2">¿Purgar y Equilibrar el Alma?</h3>
+            <p class="font-lore text-gray-300 mb-6">Esta ceremonia restablecerá tus cuatro atributos vitales a sus valores iniciales de equilibrio. Tus misiones actuales se conservarán.</p>
+            <div class="flex justify-center gap-3">
+                <button onclick="closeResetStatsModal()" class="px-4 py-2 rounded-lg bg-stone hover:bg-iron text-gray-300 font-medieval text-sm transition-colors">
+                    Cancelar
+                </button>
+                <button onclick="confirmResetStatsDemo()" class="px-4 py-2 rounded-lg bg-gradient-to-r from-gold-dark to-gold text-abyss font-medieval text-sm font-bold hover:brightness-110 transition-all shadow-lg">
+                    Purgar Atributos
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden File Input for Importing Codex JSON -->
+    <input type="file" id="import-codex-input" accept=".json,application/json" class="hidden" onchange="handleImportCodexFile(event)">
+
+    <script>
+        // --- SOUND SYNTHESIZER & MEDIEVAL AMBIENT BGM (Tone.js) ---
+        let soundEnabled = true;
+        let bgmEnabled = false;
+        let synth = null;
+        let bgmLeadSynth = null;
+        let bgmPadSynth = null;
+        let bgmLoop = null;
+        let bgmStep = 0;
+
+        // Melodía y acordes en Re Dórico (D Dorian) para atmósfera medieval / dark fantasy
+        const BGM_SEQUENCE = [
+            { note: 'D3', dur: '2n', chord: ['D2', 'A2', 'F3'] },
+            { note: 'A3', dur: '4n', chord: null },
+            { note: 'G3', dur: '4n', chord: null },
+            { note: 'F3', dur: '2n', chord: ['C2', 'G2', 'E3'] },
+            { note: 'E3', dur: '4n', chord: null },
+            { note: 'D3', dur: '4n', chord: null },
+            { note: 'C3', dur: '2n', chord: ['Bb1', 'F2', 'D3'] },
+            { note: 'D3', dur: '4n', chord: null },
+            { note: 'E3', dur: '4n', chord: null },
+            { note: 'F3', dur: '2n', chord: ['A1', 'E2', 'C#3'] },
+            { note: 'E3', dur: '2n', chord: null },
+            { note: 'D3', dur: '2n', chord: ['D2', 'A2', 'D3'] },
+            { note: 'F3', dur: '4n', chord: null },
+            { note: 'G3', dur: '4n', chord: null },
+            { note: 'A3', dur: '2n', chord: ['G1', 'D2', 'B2'] },
+            { note: 'G3', dur: '4n', chord: null },
+            { note: 'F3', dur: '4n', chord: null },
+            { note: 'E3', dur: '2n', chord: ['A1', 'E2', 'C#3'] },
+            { note: 'C#3', dur: '4n', chord: null },
+            { note: 'D3', dur: '2n.', chord: ['D2', 'A2', 'F3'] }
+        ];
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.02, decay: 0.3, sustain: 0.1, release: 0.8 }
+                }).toDestination();
+                synth.volume.value = -12;
+            }
+        }
+
+        function initBgmInstruments() {
+            if (typeof Tone === 'undefined') return;
+            if (!bgmPadSynth) {
+                bgmPadSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 1.2, decay: 0.8, sustain: 0.5, release: 2.2 }
+                }).toDestination();
+                bgmPadSynth.volume.value = -24;
+            }
+            if (!bgmLeadSynth) {
+                bgmLeadSynth = new Tone.Synth({
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.06, decay: 0.6, sustain: 0.15, release: 1.4 }
+                }).toDestination();
+                bgmLeadSynth.volume.value = -18;
+            }
+            if (!bgmLoop) {
+                bgmLoop = new Tone.Loop((time) => {
+                    if (!bgmEnabled) return;
+                    const stepData = BGM_SEQUENCE[bgmStep % BGM_SEQUENCE.length];
+                    if (stepData.note && bgmLeadSynth) {
+                        bgmLeadSynth.triggerAttackRelease(stepData.note, stepData.dur, time);
+                    }
+                    if (stepData.chord && bgmPadSynth) {
+                        bgmPadSynth.triggerAttackRelease(stepData.chord, '1m', time);
+                    }
+                    bgmStep++;
+                }, '2n');
+                bgmLoop.start(0);
+            }
+        }
+
+        function updateBgmUI() {
+            const btnDesktop = document.getElementById('bgm-btn');
+            const btnMobile = document.getElementById('bgm-btn-mobile');
+            const iconDesktop = document.getElementById('bgm-icon');
+            const iconMobile = document.getElementById('bgm-icon-mobile');
+            const labelDesktop = document.getElementById('bgm-label');
+
+            if (bgmEnabled) {
+                if (btnDesktop) btnDesktop.className = 'px-2.5 py-2 rounded-lg bg-stone border border-gold text-gold-light hover:brightness-110 transition-all flex items-center gap-1.5 text-xs font-medieval shadow-inner';
+                if (btnMobile) btnMobile.className = 'w-9 h-9 flex items-center justify-center rounded-lg bg-stone border border-gold text-gold-light active:scale-95 transition-all';
+                if (iconDesktop) iconDesktop.className = 'fa-solid fa-music text-gold animate-pulse';
+                if (iconMobile) iconMobile.className = 'fa-solid fa-music text-gold text-xs animate-pulse';
+                if (labelDesktop) labelDesktop.textContent = 'Música: On';
+            } else {
+                if (btnDesktop) btnDesktop.className = 'px-2.5 py-2 rounded-lg bg-stone border border-iron text-gray-400 hover:border-gold transition-colors flex items-center gap-1.5 text-xs font-medieval';
+                if (btnMobile) btnMobile.className = 'w-9 h-9 flex items-center justify-center rounded-lg bg-stone border border-iron text-gray-400 active:scale-95 transition-all';
+                if (iconDesktop) iconDesktop.className = 'fa-solid fa-volume-off text-gray-500';
+                if (iconMobile) iconMobile.className = 'fa-solid fa-volume-off text-gray-500 text-xs';
+                if (labelDesktop) labelDesktop.textContent = 'Música: Off';
+            }
+        }
+
+        async function toggleBgm() {
+            bgmEnabled = !bgmEnabled;
+            try {
+                if (typeof Tone !== 'undefined') {
+                    await Tone.start();
+                    if (Tone.context.state !== 'running') {
+                        await Tone.context.resume();
+                    }
+                    initBgmInstruments();
+                    if (bgmEnabled) {
+                        Tone.Transport.bpm.value = 76;
+                        if (Tone.Transport.state !== 'started') {
+                            Tone.Transport.start();
+                        }
+                    } else {
+                        if (bgmLeadSynth) bgmLeadSynth.triggerRelease();
+                        if (bgmPadSynth) bgmPadSynth.releaseAll();
+                    }
+                }
+            } catch (e) {
+                // Ignore audio context block errors
+            }
+            updateBgmUI();
+            showToast(bgmEnabled ? 'Melodía del santuario iniciada' : 'Música de fondo silenciada');
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!synth) return;
+                if (Tone.context.state !== 'running') {
+                    Tone.context.resume();
+                }
+                if (type === 'click') {
+                    synth.triggerAttackRelease('C5', '32n');
+                } else if (type === 'complete') {
+                    synth.triggerAttackRelease(['E4', 'G4', 'B4', 'E5'], '16n');
+                } else if (type === 'levelup') {
+                    synth.triggerAttackRelease(['D4', 'F#4', 'A4', 'D5', 'F#5'], '8n');
+                } else if (type === 'generate') {
+                    synth.triggerAttackRelease(['G4', 'B4', 'D5'], '16n');
+                } else if (type === 'fail') {
+                    synth.triggerAttackRelease(['D3', 'Eb3', 'A2'], '8n');
+                }
+            } catch (e) {
+                // Ignore audio errors
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const iconDesktop = document.getElementById('sound-icon');
+            const iconMobile = document.getElementById('sound-icon-mobile');
+            if (iconDesktop) {
+                iconDesktop.className = soundEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-gray-500';
+            }
+            if (iconMobile) {
+                iconMobile.className = soundEnabled ? 'fa-solid fa-volume-high text-xs' : 'fa-solid fa-volume-xmark text-gray-500 text-xs';
+            }
+            saveStateToStorage();
+            showToast(soundEnabled ? 'Efectos de sonido activados' : 'Efectos de sonido silenciados');
+        }
+
+        // --- EXPONENTIAL RANK SYSTEM (F to S) ---
+        const RANK_TIERS = [
+            { rank: 'F', title: 'Iniciado', span: 100, min: 0, badge: 'bg-gray-800/80 border-gray-600 text-gray-300' },
+            { rank: 'E', title: 'Aprendiz', span: 220, min: 100, badge: 'bg-emerald-950/80 border-emerald-600/70 text-emerald-300' },
+            { rank: 'D', title: 'Competente', span: 500, min: 320, badge: 'bg-teal-950/80 border-teal-500/70 text-teal-300' },
+            { rank: 'C', title: 'Disciplinado', span: 1100, min: 820, badge: 'bg-blue-950/80 border-blue-500/80 text-blue-300' },
+            { rank: 'B', title: 'Veterano', span: 2500, min: 1920, badge: 'bg-purple-950/80 border-purple-500/80 text-purple-300' },
+            { rank: 'A', title: 'Maestro', span: 5800, min: 4420, badge: 'bg-amber-950/80 border-amber-500/80 text-amber-300' },
+            { rank: 'S', title: 'Leyenda', span: 15000, min: 10220, badge: 'bg-red-950/90 border-crimson-glow text-gold-light' }
+        ];
+
+        function getStatRankInfo(totalXp) {
+            const safeXp = Math.max(0, Number(totalXp) || 0);
+            let tierIndex = 0;
+            for (let i = RANK_TIERS.length - 1; i >= 0; i--) {
+                if (safeXp >= RANK_TIERS[i].min) {
+                    tierIndex = i;
+                    break;
+                }
+            }
+            const tier = RANK_TIERS[tierIndex];
+            const currentInTier = safeXp - tier.min;
+            const ratio = Math.min(1, currentInTier / tier.span);
+            const isMaxed = tierIndex === RANK_TIERS.length - 1 && currentInTier >= tier.span;
+            const radarNormalized = Math.min(7, tierIndex + ratio);
+
+            return {
+                rank: tier.rank,
+                title: tier.title,
+                badge: tier.badge,
+                tierIndex,
+                currentInTier,
+                span: tier.span,
+                progressPct: Math.round(ratio * 100),
+                isMaxed,
+                radarNormalized
+            };
+        }
+
+        // --- QUEST POOLS & METADATA ---
+        const RANK_REWARDS = {
+            'E': { xp: 50, gold: 15, statXp: 25, color: 'border-gray-500 text-gray-300 bg-gray-800/60' },
+            'D': { xp: 100, gold: 30, statXp: 50, color: 'border-emerald-500 text-emerald-300 bg-emerald-950/60' },
+            'C': { xp: 200, gold: 60, statXp: 90, color: 'border-blue-500 text-blue-300 bg-blue-950/60' },
+            'B': { xp: 350, gold: 110, statXp: 160, color: 'border-purple-500 text-purple-300 bg-purple-950/60' },
+            'A': { xp: 500, gold: 180, statXp: 260, color: 'border-amber-500 text-amber-300 bg-amber-950/60' },
+            'S': { xp: 1000, gold: 400, statXp: 500, color: 'border-crimson-glow text-gold-light bg-red-950/80' }
+        };
+
+        const STAT_META = {
+            'Fuerza': { icon: 'fa-dumbbell', color: '#ef4444', desc: 'Vitalidad, ejercicio y resistencia física' },
+            'Intelecto': { icon: 'fa-book-open', color: '#3b82f6', desc: 'Conocimiento, estudio y resolución lógica' },
+            'Sabiduría': { icon: 'fa-eye', color: '#10b981', desc: 'Disciplina, claridad mental y orden' },
+            'Carisma': { icon: 'fa-crown', color: '#eab308', desc: 'Elocuencia, vínculos y liderazgo' }
+        };
+
+        const SIDE_QUEST_POOL = [
+            { title: 'Entrenamiento de Guardia Real', desc: 'Completa 40 minutos de ejercicio intenso o entrenamiento de fuerza.', rank: 'D', stat: 'Fuerza' },
+            { title: 'La Prueba del Acero', desc: 'Supera tu marca personal en flexiones, dominadas o carrera.', rank: 'C', stat: 'Fuerza' },
+            { title: 'Descanso del Guerrero', desc: 'Realiza 20 minutos de movilidad, estiramientos y recuperación muscular.', rank: 'E', stat: 'Fuerza' },
+            { title: 'Descifrar el Tomo Arcano', desc: 'Lee al menos 30 páginas de un libro técnico o educativo sin distracciones.', rank: 'D', stat: 'Intelecto' },
+            { title: 'Forja de Runas Lógicas', desc: 'Dedica 1 hora profunda a estudiar o practicar una habilidad compleja.', rank: 'C', stat: 'Intelecto' },
+            { title: 'Crónica del Erudito', desc: 'Resume con tus propias palabras lo más importante que aprendiste hoy.', rank: 'E', stat: 'Intelecto' },
+            { title: 'Purga de la Cámara Interior', desc: 'Ordena y limpia a fondo tu escritorio o habitación.', rank: 'E', stat: 'Sabiduría' },
+            { title: 'Vigilia de Silencio', desc: 'Medita 15 minutos y planifica tus 3 prioridades de mañana.', rank: 'D', stat: 'Sabiduría' },
+            { title: 'Balance del Tesoro Real', desc: 'Revisa tus gastos y presupuesto semanal con total precisión.', rank: 'C', stat: 'Sabiduría' },
+            { title: 'Mensaje al Aliado Lejano', desc: 'Contacta a un amigo o familiar con quien no hablas hace tiempo.', rank: 'E', stat: 'Carisma' },
+            { title: 'Consejo de la Taberna', desc: 'Participa activamente en una reunión, charla o actividad social.', rank: 'D', stat: 'Carisma' },
+            { title: 'Discurso del Heraldo', desc: 'Presenta una idea, ayuda a alguien o lidera una conversación clave.', rank: 'C', stat: 'Carisma' },
+            { title: 'Travesía del Mensajero', desc: 'Camina o trota al aire libre durante 45 minutos sin mirar el teléfono.', rank: 'D', stat: 'Fuerza' },
+            { title: 'Forja de Resistencia', desc: 'Completa una rutina de núcleo (abdominales y planchas) de 20 minutos.', rank: 'E', stat: 'Fuerza' },
+            { title: 'Ascenso a la Atalaya', desc: 'Sube escaleras o realiza entrenamiento cardiovascular intenso por 30 minutos.', rank: 'C', stat: 'Fuerza' },
+            { title: 'Estudio del Códice Extranjero', desc: 'Practica 30 minutos de un idioma nuevo o vocabulario técnico.', rank: 'D', stat: 'Intelecto' },
+            { title: 'Alquimia Culinaria', desc: 'Prepara desde cero una receta saludable que nunca hayas cocinado antes.', rank: 'D', stat: 'Intelecto' },
+            { title: 'Arquitectura del Pensamiento', desc: 'Resuelve un acertijo complejo, problema de lógica o partida estratégica.', rank: 'C', stat: 'Intelecto' },
+            { title: 'Ayuno de Distracciones', desc: 'Pasa 3 horas continuas sin redes sociales ni pantallas recreativas.', rank: 'C', stat: 'Sabiduría' },
+            { title: 'Archivo del Cronista', desc: 'Organiza tus carpetas digitales, correos pendientes o documentos importantes.', rank: 'D', stat: 'Sabiduría' },
+            { title: 'Ritual del Alba', desc: 'Despierta a tu hora objetivo sin posponer la alarma y tiende tu cama.', rank: 'E', stat: 'Sabiduría' },
+            { title: 'Pacto de Gratitud', desc: 'Escribe o expresa un agradecimiento sincero a alguien que te haya ayudado.', rank: 'E', stat: 'Carisma' }
+        ];
+
+        const DAILY_QUEST_POOL = [
+            { title: 'Elixir de Hidratación', desc: 'Bebe al menos 2 litros de agua pura durante el día.', rank: 'E', stat: 'Fuerza' },
+            { title: 'Marcha del Explorador', desc: 'Camina al menos 8,000 pasos o realiza 30 min de actividad física.', rank: 'D', stat: 'Fuerza' },
+            { title: 'Lectura Nocturna', desc: 'Lee 20 minutos antes de dormir lejos de pantallas.', rank: 'E', stat: 'Intelecto' },
+            { title: 'Meditación en el Santuario', desc: 'Dedica 10 minutos a respirar y calmar la mente.', rank: 'E', stat: 'Sabiduría' },
+            { title: 'Bitácora de Gratitud', desc: 'Anota 3 cosas por las que estés agradecido hoy.', rank: 'E', stat: 'Carisma' },
+            { title: 'Orden en el Campamento', desc: 'Dedica 15 minutos a recoger y ordenar tu espacio vital.', rank: 'E', stat: 'Sabiduría' }
+        ];
+
+        // --- APPLICATION STATE ---
+        const STORAGE_KEY = 'life_quest_codex_v1';
+
+        function getTodayKey() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function createDefaultState() {
+            return {
+                level: 1,
+                xp: 35,
+                xpToNext: 100,
+                gold: 50,
+                activeTab: 'main',
+                sideStatFilter: 'all',
+                stats: {
+                    'Fuerza': 60,
+                    'Intelecto': 140,
+                    'Sabiduría': 95,
+                    'Carisma': 45
+                },
+                mainQuests: [
+                    {
+                        id: 'mq-1',
+                        title: 'Forjar el Códice de la Maestría',
+                        desc: 'Completar un proyecto personal importante paso a paso hasta su lanzamiento.',
+                        rank: 'B',
+                        stat: 'Intelecto',
+                        completed: false,
+                        subtasks: [
+                            { id: 'st-1', text: 'Definir la arquitectura y metas principales', done: true },
+                            { id: 'st-2', text: 'Construir el prototipo funcional', done: false },
+                            { id: 'st-3', text: 'Pulir detalles y presentar el resultado', done: false }
+                        ]
+                    },
+                    {
+                        id: 'mq-2',
+                        title: 'Templar el Cuerpo de Hierro',
+                        desc: 'Consolidar una rutina física constante durante todo el mes.',
+                        rank: 'C',
+                        stat: 'Fuerza',
+                        completed: false,
+                        subtasks: [
+                            { id: 'st-4', text: 'Completar la primera semana sin fallar', done: false },
+                            { id: 'st-5', text: 'Superar marca de resistencia cardiovascular', done: false }
+                        ]
+                    }
+                ],
+                sideQuests: [],
+                dailyQuests: [],
+                timedQuests: [
+                    {
+                        id: 'tq-1',
+                        title: 'Saldar los Tributos del Reino (Pagar cuentas)',
+                        desc: 'Liquida facturas o trámites pendientes antes de que venza el plazo para obtener +50% de botín.',
+                        rank: 'C',
+                        stat: 'Sabiduría',
+                        deadline: Date.now() + 36 * 3600 * 1000,
+                        completed: false,
+                        failed: false
+                    }
+                ],
+                quickActions: [
+                    { id: 'qa-1', title: 'Sesión de Gimnasio', stat: 'Fuerza', statXp: 25, xp: 15, gold: 5 },
+                    { id: 'qa-2', title: 'Lectura Libre', stat: 'Intelecto', statXp: 20, xp: 15, gold: 5 },
+                    { id: 'qa-3', title: 'Meditación', stat: 'Sabiduría', statXp: 20, xp: 15, gold: 5 },
+                    { id: 'qa-4', title: 'Salida Social', stat: 'Carisma', statXp: 20, xp: 15, gold: 5 }
+                ],
+                trainingTimer: {
+                    running: false,
+                    elapsedSeconds: 0,
+                    lastTick: null,
+                    stat: 'Intelecto'
+                },
+                chronicle: [],
+                dailyProgress: {}
+            };
+        }
+
+        let state = createDefaultState();
+
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    const def = createDefaultState();
+                    state = {
+                        ...def,
+                        ...parsed,
+                        stats: { ...def.stats, ...(parsed.stats || {}) },
+                        trainingTimer: { ...def.trainingTimer, ...(parsed.trainingTimer || {}), running: false, lastTick: null },
+                        dailyProgress: parsed.dailyProgress || {}
+                    };
+                    if (!Array.isArray(state.quickActions) || state.quickActions.length === 0) {
+                        state.quickActions = def.quickActions;
+                    }
+                    return true;
+                }
+            } catch (e) {
+                // Fallback to default state if corrupted
+            }
+            return false;
+        }
+
+        function saveStateToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                // Ignore storage quota or private mode errors
+            }
+        }
+
+        function recordDailyActivity({ xp = 0, gold = 0, statName = null, statXp = 0, completions = 0 }) {
+            const key = getTodayKey();
+            if (!state.dailyProgress || typeof state.dailyProgress !== 'object') {
+                state.dailyProgress = {};
+            }
+            if (!state.dailyProgress[key]) {
+                state.dailyProgress[key] = {
+                    xp: 0,
+                    gold: 0,
+                    completions: 0,
+                    stats: { Fuerza: 0, Intelecto: 0, Sabiduría: 0, Carisma: 0 }
+                };
+            }
+            const entry = state.dailyProgress[key];
+            entry.xp = Math.max(0, (entry.xp || 0) + xp);
+            entry.gold = Math.max(0, (entry.gold || 0) + gold);
+            entry.completions = Math.max(0, (entry.completions || 0) + completions);
+            if (statName && entry.stats && (statName in entry.stats)) {
+                entry.stats[statName] = Math.max(0, (entry.stats[statName] || 0) + statXp);
+            }
+        }
+
+        function getArchetypeTitle() {
+            const entries = Object.entries(state.stats);
+            if (entries.length === 0) return 'Caminante Equilibrado';
+            const sorted = [...entries].sort((a, b) => b[1] - a[1]);
+            const [topStat, topVal] = sorted[0];
+            const [, secondVal] = sorted[1] || ['', 0];
+
+            if (topVal - secondVal <= 35) {
+                return 'Caminante Equilibrado';
+            }
+            const archetypes = {
+                'Fuerza': 'Paladín de Hierro',
+                'Intelecto': 'Archimago del Saber',
+                'Sabiduría': 'Oráculo Estoico',
+                'Carisma': 'Soberano Elocuente'
+            };
+            return archetypes[topStat] || 'Caminante Equilibrado';
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, isHighlight = false) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-lg border shadow-2xl font-medieval text-xs sm:text-sm flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${
+                isHighlight
+                    ? 'bg-obsidian border-gold text-gold-light shadow-gold/20'
+                    : 'bg-stone border-iron text-gray-200'
+            }`;
+            toast.innerHTML = `<i class="fa-solid ${isHighlight ? 'fa-crown text-gold' : 'fa-scroll text-gold-dark'}"></i><span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function getQuestList(type) {
+            if (type === 'main') return state.mainQuests;
+            if (type === 'side') return state.sideQuests;
+            if (type === 'daily') return state.dailyQuests;
+            if (type === 'timed') return state.timedQuests;
+            return [];
+        }
+
+        // --- INITIALIZATION ---
+        let countdownInterval = null;
+        let trainingTimerInterval = null;
+
+        window.onload = function () {
+            const loaded = loadStateFromStorage();
+            if (!loaded) {
+                generateSideQuests(false);
+                generateDailyQuests(false);
+                saveStateToStorage();
+            } else {
+                if (!state.sideQuests || state.sideQuests.length === 0) generateSideQuests(false);
+                if (!state.dailyQuests || state.dailyQuests.length === 0) generateDailyQuests(false);
+            }
+
+            updateHUD();
+            updateBadges();
+            switchTab(state.activeTab || 'main');
+
+            countdownInterval = setInterval(updateTimedCountdowns, 1000);
+            trainingTimerInterval = setInterval(tickTrainingTimer, 1000);
+
+            window.addEventListener('resize', () => {
+                if (state.activeTab === 'stats') {
+                    renderRadarChart();
+                }
+            });
+
+            setupMobileSwipeNavigation();
+        };
+
+        function setupMobileSwipeNavigation() {
+            const area = document.getElementById('main-swipe-area');
+            if (!area) return;
+            let touchStartX = 0;
+            let touchStartY = 0;
+            const tabOrder = ['main', 'side', 'daily', 'timed', 'training', 'stats'];
+
+            area.addEventListener('touchstart', (e) => {
+                if (!e.touches || e.touches.length !== 1) return;
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            }, { passive: true });
+
+            area.addEventListener('touchend', (e) => {
+                if (window.innerWidth >= 768) return;
+                if (!e.changedTouches || e.changedTouches.length !== 1) return;
+                const dx = e.changedTouches[0].clientX - touchStartX;
+                const dy = e.changedTouches[0].clientY - touchStartY;
+
+                if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+                    const currentIdx = tabOrder.indexOf(state.activeTab || 'main');
+                    if (currentIdx === -1) return;
+                    if (dx < 0 && currentIdx < tabOrder.length - 1) {
+                        switchTab(tabOrder[currentIdx + 1]);
+                    } else if (dx > 0 && currentIdx > 0) {
+                        switchTab(tabOrder[currentIdx - 1]);
+                    }
+                }
+            }, { passive: true });
+        }
+
+        // --- NAVIGATION & SECTION RENDERING ---
+        function switchTab(tab) {
+            state.activeTab = tab;
+            const tabs = ['main', 'side', 'daily', 'timed', 'training', 'stats'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (btn) {
+                    if (t === tab) {
+                        btn.classList.add('tab-active');
+                        btn.classList.remove('text-gray-400');
+                    } else {
+                        btn.classList.remove('tab-active');
+                        btn.classList.add('text-gray-400');
+                    }
+                }
+
+                const mobBtn = document.getElementById(`mob-tab-${t}`);
+                if (mobBtn) {
+                    if (t === tab) {
+                        mobBtn.classList.add('mobile-nav-active');
+                        mobBtn.classList.remove('text-gray-400');
+                    } else {
+                        mobBtn.classList.remove('mobile-nav-active');
+                        mobBtn.classList.add('text-gray-400');
+                    }
+                }
+            });
+
+            const questsContainer = document.getElementById('quests-container');
+            const trainingView = document.getElementById('training-view');
+            const statsView = document.getElementById('stats-view');
+            const titleEl = document.getElementById('section-title');
+            const descEl = document.getElementById('section-desc');
+            const actionsEl = document.getElementById('section-actions');
+
+            if (questsContainer) questsContainer.classList.add('hidden');
+            if (trainingView) trainingView.classList.add('hidden');
+            if (statsView) statsView.classList.add('hidden');
+
+            if (tab === 'main') {
+                questsContainer.classList.remove('hidden');
+                titleEl.textContent = 'Misiones Principales';
+                descEl.textContent = 'Forja tu leyenda. Estas gestas definen tu destino a largo plazo y son completamente editables.';
+                actionsEl.innerHTML = `
+                    <button onclick="openModal()" class="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-lg bg-gradient-to-r from-gold-dark to-gold text-abyss font-medieval font-bold text-xs sm:text-sm hover:brightness-110 transition-all shadow-lg flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Nueva Gesta
+                    </button>
+                `;
+                renderQuests();
+            } else if (tab === 'side') {
+                questsContainer.classList.remove('hidden');
+                titleEl.textContent = 'Contratos Secundarios';
+                descEl.textContent = 'Encargos espontáneos generados por el gremio para fortalecer tus atributos.';
+                actionsEl.innerHTML = `
+                    <select id="side-stat-filter" onchange="setSideStatFilter(this.value)" class="flex-1 sm:flex-initial bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-2.5 sm:py-2 text-xs sm:text-sm text-gray-200 font-medieval outline-none">
+                        <option value="all" ${state.sideStatFilter === 'all' ? 'selected' : ''}>Cualquier Habilidad</option>
+                        <option value="Fuerza" ${state.sideStatFilter === 'Fuerza' ? 'selected' : ''}>Fuerza</option>
+                        <option value="Intelecto" ${state.sideStatFilter === 'Intelecto' ? 'selected' : ''}>Intelecto</option>
+                        <option value="Sabiduría" ${state.sideStatFilter === 'Sabiduría' ? 'selected' : ''}>Sabiduría</option>
+                        <option value="Carisma" ${state.sideStatFilter === 'Carisma' ? 'selected' : ''}>Carisma</option>
+                    </select>
+                    <button onclick="generateSideQuests(true)" class="flex-1 sm:flex-initial justify-center px-4 py-2.5 sm:py-2 rounded-lg bg-stone hover:bg-iron border border-arcane/70 text-blue-300 font-medieval font-bold text-xs sm:text-sm transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-dice-d20"></i> Invocar Contratos
+                    </button>
+                `;
+                renderQuests();
+            } else if (tab === 'daily') {
+                questsContainer.classList.remove('hidden');
+                titleEl.textContent = 'Rituales Diarios';
+                descEl.textContent = 'Hábitos sagrados que forjan la disciplina de hierro día tras día.';
+                actionsEl.innerHTML = `
+                    <button onclick="generateDailyQuests(true)" class="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-lg bg-stone hover:bg-iron border border-emerald/70 text-emerald font-medieval font-bold text-xs sm:text-sm transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-rotate"></i> Renovar Ciclo Diario
+                    </button>
+                `;
+                renderQuests();
+            } else if (tab === 'timed') {
+                questsContainer.classList.remove('hidden');
+                titleEl.textContent = 'Eventos por Tiempo Limitado';
+                descEl.textContent = 'Compromisos con fecha de caducidad estricta. Complétalos a tiempo para recibir un +50% de botín.';
+                actionsEl.innerHTML = `
+                    <button onclick="openTimedModal()" class="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-lg bg-gradient-to-r from-amber-700 to-amber-500 text-abyss font-medieval font-bold text-xs sm:text-sm hover:brightness-110 transition-all shadow-lg flex items-center gap-2">
+                        <i class="fa-solid fa-hourglass-start"></i> Nuevo Evento Temporal
+                    </button>
+                `;
+                renderQuests();
+            } else if (tab === 'training') {
+                trainingView.classList.remove('hidden');
+                titleEl.textContent = 'Campo de Entrenamiento Libre';
+                descEl.textContent = 'Acciones cotidianas sin penalización ni caducidad para cultivar tus pilares libremente.';
+                actionsEl.innerHTML = `
+                    <button onclick="openTrainingModal()" class="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-lg bg-gradient-to-r from-gold-dark to-gold text-abyss font-medieval font-bold text-xs sm:text-sm hover:brightness-110 transition-all shadow-lg flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> Crear Acción Rápida
+                    </button>
+                `;
+                renderTrainingView();
+            } else if (tab === 'stats') {
+                statsView.classList.remove('hidden');
+                titleEl.textContent = 'Atributos y Telaraña del Alma';
+                descEl.textContent = 'Observa tu progresión exponencial de Rango F hasta la cima S en cada pilar vital.';
+                actionsEl.innerHTML = `
+                    <button onclick="exportUserData()" class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 sm:py-2 rounded-lg bg-stone hover:bg-iron border border-gold-dark text-gold-light font-medieval font-bold text-xs sm:text-sm transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-export"></i> Sellar Códice
+                    </button>
+                    <button onclick="triggerImportCodex()" class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 sm:py-2 rounded-lg bg-stone hover:bg-iron border border-arcane/70 text-blue-300 font-medieval font-bold text-xs sm:text-sm transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-import"></i> Invocar Códice
+                    </button>
+                    <button onclick="openResetStatsModal()" class="w-full sm:w-auto justify-center px-3.5 py-2.5 sm:py-2 rounded-lg bg-stone hover:bg-crimson/20 border border-iron hover:border-crimson text-gray-300 hover:text-crimson-glow font-medieval text-xs sm:text-sm transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-scale-balanced"></i> Purgar Atributos
+                    </button>
+                `;
+                renderStatsView();
+            }
+            saveStateToStorage();
+        }
+
+        // --- HUD, XP, GOLD & CHRONICLE ---
+        function updateHUD() {
+            const lvlEl = document.getElementById('player-level');
+            const xpTextEl = document.getElementById('xp-text');
+            const xpBarEl = document.getElementById('xp-bar');
+            const goldEl = document.getElementById('gold-count');
+            const goldMobEl = document.getElementById('gold-count-mobile');
+
+            if (lvlEl) lvlEl.textContent = `NV. ${state.level}`;
+            if (xpTextEl) xpTextEl.textContent = `${state.xp} / ${state.xpToNext}`;
+            const pct = Math.min(100, Math.max(0, (state.xp / state.xpToNext) * 100));
+            if (xpBarEl) xpBarEl.style.width = `${pct}%`;
+            if (goldEl) goldEl.textContent = state.gold.toLocaleString();
+            if (goldMobEl) goldMobEl.textContent = state.gold.toLocaleString();
+        }
+
+        function updateBadges() {
+            const counts = {
+                main: state.mainQuests.filter(q => !q.completed).length,
+                side: state.sideQuests.filter(q => !q.completed && !q.failed).length,
+                daily: state.dailyQuests.filter(q => !q.completed && !q.failed).length,
+                timed: state.timedQuests.filter(q => !q.completed && !q.failed).length
+            };
+
+            Object.entries(counts).forEach(([key, count]) => {
+                const deskEl = document.getElementById(`badge-${key}`);
+                if (deskEl) deskEl.textContent = count;
+
+                const mobEl = document.getElementById(`mob-badge-${key}`);
+                if (mobEl) {
+                    mobEl.textContent = count;
+                    if (count > 0) {
+                        mobEl.classList.remove('hidden');
+                        mobEl.classList.add('flex');
+                    } else {
+                        mobEl.classList.add('hidden');
+                        mobEl.classList.remove('flex');
+                    }
+                }
+            });
+        }
+
+        function gainXP(amount) {
+            if (!amount || amount <= 0) return;
+            state.xp += amount;
+            let leveledUp = false;
+            while (state.xp >= state.xpToNext) {
+                state.xp -= state.xpToNext;
+                state.level += 1;
+                state.xpToNext = Math.round(state.xpToNext * 1.25);
+                leveledUp = true;
+            }
+            if (leveledUp) {
+                playSound('levelup');
+                addChronicleEntry(`¡Ascensión! Has alcanzado el Nivel ${state.level} de Caminante.`, 'levelup');
+                showToast(`¡SUBISTE A NIVEL ${state.level}!`, true);
+            }
+            updateHUD();
+        }
+
+        function modifyStat(statName, delta) {
+            if (!statName || !(statName in state.stats)) return;
+            const prevRank = getStatRankInfo(state.stats[statName]).rank;
+            state.stats[statName] = Math.max(0, (state.stats[statName] || 0) + delta);
+            const newInfo = getStatRankInfo(state.stats[statName]);
+
+            if (delta > 0 && newInfo.rank !== prevRank) {
+                playSound('levelup');
+                addChronicleEntry(`¡Ascenso de Liga! ${statName} ha alcanzado el Rango ${newInfo.rank} (${newInfo.title}).`, 'levelup');
+                showToast(`¡${statName} ascendió a Rango ${newInfo.rank}!`, true);
+            }
+        }
+
+        function addChronicleEntry(text, type = 'victory') {
+            if (!Array.isArray(state.chronicle)) state.chronicle = [];
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            state.chronicle.unshift({ text, type, time: timeStr });
+            if (state.chronicle.length > 40) state.chronicle.pop();
+        }
+
+        function renderChronicle() {
+            const listEl = document.getElementById('chronicle-log');
+            if (!listEl) return;
+
+            if (!Array.isArray(state.chronicle) || state.chronicle.length === 0) {
+                listEl.innerHTML = `<li class="italic text-gray-500">El pergamino aguarda tus primeras acciones...</li>`;
+                return;
+            }
+
+            listEl.innerHTML = state.chronicle.map(entry => {
+                const iconClass = entry.type === 'defeat'
+                    ? 'fa-skull-crossbones text-crimson-glow'
+                    : entry.type === 'levelup'
+                    ? 'fa-crown text-gold'
+                    : 'fa-feather-pointed text-emerald';
+                const textColor = entry.type === 'defeat'
+                    ? 'text-red-300/90'
+                    : entry.type === 'levelup'
+                    ? 'text-gold-light font-semibold'
+                    : 'text-gray-300';
+
+                return `
+                    <li class="flex items-start gap-2 border-b border-iron/50 pb-1.5 last:border-b-0">
+                        <i class="fa-solid ${iconClass} mt-1 text-[11px] flex-shrink-0"></i>
+                        <div class="flex-1 leading-snug">
+                            <span class="${textColor}">${escapeHTML(entry.text)}</span>
+                            <span class="text-[10px] font-mono text-gray-500 ml-1">[${escapeHTML(entry.time || '')}]</span>
+                        </div>
+                    </li>
+                `;
+            }).join('');
+        }
+
+        // --- QUEST GENERATION & RENDERING ---
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function setSideStatFilter(val) {
+            state.sideStatFilter = val;
+            generateSideQuests(true);
+        }
+
+        function generateSideQuests(notify = true) {
+            const filter = state.sideStatFilter || 'all';
+            const pool = filter === 'all'
+                ? SIDE_QUEST_POOL
+                : SIDE_QUEST_POOL.filter(q => q.stat === filter);
+
+            const selected = shuffleArray(pool).slice(0, 3);
+            state.sideQuests = selected.map((item, idx) => ({
+                id: `sq-${Date.now()}-${idx}`,
+                title: item.title,
+                desc: item.desc,
+                rank: item.rank,
+                stat: item.stat,
+                completed: false,
+                failed: false
+            }));
+
+            updateBadges();
+            saveStateToStorage();
+            if (state.activeTab === 'side') renderQuests();
+            if (notify) {
+                playSound('generate');
+                showToast(filter === 'all' ? 'Nuevos contratos convocados en el tablón.' : `Contratos de ${filter} convocados.`);
+            }
+        }
+
+        function generateDailyQuests(notify = true) {
+            const selected = shuffleArray(DAILY_QUEST_POOL).slice(0, 4);
+            state.dailyQuests = selected.map((item, idx) => ({
+                id: `dq-${Date.now()}-${idx}`,
+                title: item.title,
+                desc: item.desc,
+                rank: item.rank,
+                stat: item.stat,
+                completed: false,
+                failed: false
+            }));
+
+            updateBadges();
+            saveStateToStorage();
+            if (state.activeTab === 'daily') renderQuests();
+            if (notify) {
+                playSound('generate');
+                showToast('Ciclo de rituales diarios renovado.');
+            }
+        }
+
+        function getQuestRewards(quest, type) {
+            const base = RANK_REWARDS[quest.rank] || RANK_REWARDS['E'];
+            if (type === 'daily') {
+                return quest.rank === 'D'
+                    ? { xp: 20, gold: 8, statXp: 35 }
+                    : { xp: 10, gold: 4, statXp: 20 };
+            }
+            if (type === 'timed') {
+                return {
+                    xp: Math.round(base.xp * 1.5),
+                    gold: Math.round(base.gold * 1.5),
+                    statXp: Math.round(base.statXp * 1.5)
+                };
+            }
+            return { xp: base.xp, gold: base.gold, statXp: base.statXp };
+        }
+
+        function renderQuests() {
+            const container = document.getElementById('quests-container');
+            if (!container) return;
+            const type = state.activeTab;
+            const list = getQuestList(type);
+
+            if (!list || list.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-obsidian/80 rounded-xl p-8 text-center ornate-border">
+                        <i class="fa-solid fa-scroll text-3xl text-gray-600 mb-3"></i>
+                        <p class="font-medieval text-gray-400">No hay pergaminos activos en esta sección.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = list.map(q => {
+                const rankStyle = (RANK_REWARDS[q.rank] || RANK_REWARDS['E']).color;
+                const statMeta = STAT_META[q.stat] || { icon: 'fa-star', color: '#c89d3c' };
+                const rewards = getQuestRewards(q, type);
+                const isDone = !!q.completed;
+                const isFailed = !!q.failed;
+
+                let subtasksHTML = '';
+                if (type === 'main' && Array.isArray(q.subtasks) && q.subtasks.length > 0) {
+                    const doneCount = q.subtasks.filter(s => s.done).length;
+                    const pct = Math.round((doneCount / q.subtasks.length) * 100);
+                    subtasksHTML = `
+                        <div class="mt-3 pt-3 border-t border-iron/70 space-y-2">
+                            <div class="flex justify-between text-xs font-medieval text-gray-400">
+                                <span>Hitos de la Gesta (${doneCount}/${q.subtasks.length})</span>
+                                <span class="text-gold-light">${pct}%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-abyss rounded-full overflow-hidden mb-2">
+                                <div class="h-full bg-gold transition-all duration-300" style="width: ${pct}%"></div>
+                            </div>
+                            <div class="space-y-1.5">
+                                ${q.subtasks.map(st => `
+                                    <label class="flex items-center gap-2.5 text-xs sm:text-sm cursor-pointer group">
+                                        <input type="checkbox" ${st.done ? 'checked' : ''} ${isDone ? 'disabled' : ''}
+                                            onchange="toggleSubtask('${q.id}', '${st.id}')"
+                                            class="quest-checkbox !w-4 !h-4">
+                                        <span class="${st.done ? 'line-through text-gray-500' : 'text-gray-300 group-hover:text-white'}">${escapeHTML(st.text)}</span>
+                                    </label>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                let timedBannerHTML = '';
+                if (type === 'timed') {
+                    const remaining = q.deadline - Date.now();
+                    const isUrgent = !isDone && !isFailed && remaining < 6 * 3600 * 1000;
+                    if (isFailed) {
+                        timedBannerHTML = `
+                            <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-crimson/20 border border-crimson text-crimson-glow font-medieval text-xs">
+                                <i class="fa-solid fa-hourglass-end"></i> Tiempo Expirado (Fallida)
+                            </div>
+                        `;
+                    } else if (!isDone) {
+                        timedBannerHTML = `
+                            <div class="mt-2 inline-flex items-center gap-2 px-2.5 py-1 rounded ${isUrgent ? 'bg-amber-950/60 border-amber-500 text-amber-300' : 'bg-abyss border-iron text-amber-400'} border font-mono text-xs">
+                                <i class="fa-solid fa-clock"></i>
+                                <span id="countdown-${q.id}">${formatCountdown(remaining)}</span>
+                                <span class="font-medieval text-[10px] uppercase text-emerald ml-1">+50% Bono Activo</span>
+                            </div>
+                        `;
+                    }
+                }
+
+                return `
+                    <div class="bg-obsidian/95 rounded-xl p-4 sm:p-5 ornate-border transition-all ${isDone ? 'opacity-65 border-emerald/40' : isFailed ? 'opacity-60 border-crimson/60' : 'hover:border-gold-dark'}">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-start gap-3.5 flex-1">
+                                <input type="checkbox" ${isDone ? 'checked' : ''} ${isFailed ? 'disabled' : ''}
+                                    onchange="toggleQuestComplete('${q.id}', '${type}')"
+                                    class="quest-checkbox mt-1" title="Completar misión">
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                                        <span class="px-2 py-0.5 text-xs font-medieval font-bold border rounded ${rankStyle}">
+                                            Rango ${q.rank}
+                                        </span>
+                                        <span class="inline-flex items-center gap-1 text-xs font-medieval px-2 py-0.5 rounded bg-stone border border-iron" style="color: ${statMeta.color}">
+                                            <i class="fa-solid ${statMeta.icon}"></i> ${q.stat}
+                                        </span>
+                                        ${isDone ? '<span class="text-xs font-medieval text-emerald font-bold"><i class="fa-solid fa-check-circle"></i> Completada</span>' : ''}
+                                    </div>
+                                    <h3 class="font-medieval text-base sm:text-lg font-bold ${isDone ? 'line-through text-gray-500' : isFailed ? 'line-through text-red-400/80' : 'text-gray-100'}">
+                                        ${escapeHTML(q.title)}
+                                    </h3>
+                                    ${q.desc ? `<p class="font-lore text-sm sm:text-base text-gray-400 mt-0.5">${escapeHTML(q.desc)}</p>` : ''}
+                                    ${timedBannerHTML}
+
+                                    <div class="flex flex-wrap items-center gap-3 mt-2.5 text-xs font-medieval text-gray-400">
+                                        <span class="text-gold-light"><i class="fa-solid fa-sparkles text-gold mr-1"></i>+${rewards.xp} XP</span>
+                                        <span class="text-amber-300"><i class="fa-solid fa-coins text-gold mr-1"></i>+${rewards.gold} Oro</span>
+                                        <span style="color: ${statMeta.color}"><i class="fa-solid ${statMeta.icon} mr-1"></i>+${rewards.statXp} ${q.stat}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Action Controls -->
+                            <div class="flex items-center gap-1.5 flex-shrink-0">
+                                ${type === 'main' && !isDone ? `
+                                    <button onclick="openModal('${q.id}')" class="p-2 rounded-lg bg-stone hover:bg-iron text-gray-300 hover:text-gold-light transition-colors" title="Editar gesta">
+                                        <i class="fa-solid fa-pen-to-square"></i>
+                                    </button>
+                                ` : ''}
+                                ${!isDone && !isFailed ? `
+                                    <button onclick="failQuest('${q.id}', '${type}')" class="p-2 rounded-lg bg-stone hover:bg-crimson/30 text-gray-400 hover:text-crimson-glow transition-colors" title="Declarar misión fallida">
+                                        <i class="fa-solid fa-skull-crossbones"></i>
+                                    </button>
+                                ` : ''}
+                                <button onclick="requestDeleteQuest('${q.id}', '${type}')" class="p-2 rounded-lg bg-stone hover:bg-iron text-gray-500 hover:text-red-400 transition-colors" title="Eliminar pergamino">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                        ${subtasksHTML}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleQuestComplete(id, type) {
+            const list = getQuestList(type);
+            const q = list.find(item => item.id === id);
+            if (!q || q.failed) return;
+
+            const rewards = getQuestRewards(q, type);
+
+            if (!q.completed) {
+                q.completed = true;
+                state.gold += rewards.gold;
+                gainXP(rewards.xp);
+                modifyStat(q.stat, rewards.statXp);
+                recordDailyActivity({
+                    xp: rewards.xp,
+                    gold: rewards.gold,
+                    statName: q.stat,
+                    statXp: rewards.statXp,
+                    completions: 1
+                });
+                addChronicleEntry(`Completaste "${q.title}" (+${rewards.xp} XP, +${rewards.statXp} ${q.stat}).`, 'victory');
+                playSound('complete');
+                showToast(`¡Misión cumplida! +${rewards.xp} XP y +${rewards.statXp} ${q.stat}`);
+            } else {
+                q.completed = false;
+                state.gold = Math.max(0, state.gold - rewards.gold);
+                state.xp = Math.max(0, state.xp - rewards.xp);
+                modifyStat(q.stat, -rewards.statXp);
+                recordDailyActivity({
+                    xp: -rewards.xp,
+                    gold: -rewards.gold,
+                    statName: q.stat,
+                    statXp: -rewards.statXp,
+                    completions: -1
+                });
+                updateHUD();
+                showToast(`Misión desmarcada (-${rewards.xp} XP).`);
+            }
+
+            updateBadges();
+            renderQuests();
+            saveStateToStorage();
+        }
+
+        function toggleSubtask(questId, subtaskId) {
+            const q = state.mainQuests.find(item => item.id === questId);
+            if (!q || q.completed) return;
+            const st = q.subtasks.find(s => s.id === subtaskId);
+            if (!st) return;
+
+            st.done = !st.done;
+            if (st.done) {
+                state.gold += 5;
+                gainXP(15);
+                modifyStat(q.stat, 10);
+                recordDailyActivity({ xp: 15, gold: 5, statName: q.stat, statXp: 10, completions: 1 });
+                playSound('complete');
+                showToast(`Hito alcanzado: +15 XP, +10 ${q.stat}, +5 Oro`);
+            } else {
+                state.gold = Math.max(0, state.gold - 5);
+                state.xp = Math.max(0, state.xp - 15);
+                modifyStat(q.stat, -10);
+                recordDailyActivity({ xp: -15, gold: -5, statName: q.stat, statXp: -10, completions: -1 });
+                updateHUD();
+                showToast(`Hito desmarcado: -15 XP, -10 ${q.stat}, -5 Oro`);
+            }
+
+            renderQuests();
+            saveStateToStorage();
+        }
+
+        function failQuest(id, type) {
+            const list = getQuestList(type);
+            const q = list.find(item => item.id === id);
+            if (!q || q.completed || q.failed) return;
+
+            q.failed = true;
+            const rewards = getQuestRewards(q, type);
+            const statLoss = Math.max(10, Math.round(rewards.statXp * 0.5));
+            const goldLoss = Math.min(state.gold, Math.round(rewards.gold * 0.5));
+
+            state.gold = Math.max(0, state.gold - goldLoss);
+            modifyStat(q.stat, -statLoss);
+            addChronicleEntry(`Fracasaste en "${q.title}" (-${statLoss} ${q.stat}, -${goldLoss} Oro).`, 'defeat');
+            playSound('fail');
+            updateHUD();
+            updateBadges();
+            renderQuests();
+            saveStateToStorage();
+            showToast(`Misión fallida: -${statLoss} ${q.stat}`, true);
+        }
+
+        // --- TIMED EVENTS COUNTDOWN & MODAL ---
+        function formatCountdown(ms) {
+            if (ms <= 0) return '00:00:00';
+            const totalSec = Math.floor(ms / 1000);
+            const days = Math.floor(totalSec / 86400);
+            const hours = Math.floor((totalSec % 86400) / 3600);
+            const mins = Math.floor((totalSec % 3600) / 60);
+            const secs = totalSec % 60;
+            const pad = n => String(n).padStart(2, '0');
+            if (days > 0) return `${days}d ${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+            return `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+        }
+
+        function updateTimedCountdowns() {
+            let changed = false;
+            const now = Date.now();
+            state.timedQuests.forEach(q => {
+                if (q.completed || q.failed) return;
+                const remaining = q.deadline - now;
+                if (remaining <= 0) {
+                    q.failed = true;
+                    const rewards = getQuestRewards(q, 'timed');
+                    const statLoss = Math.max(15, Math.round(rewards.statXp * 0.4));
+                    const goldLoss = Math.min(state.gold, Math.round(rewards.gold * 0.4));
+                    state.gold = Math.max(0, state.gold - goldLoss);
+                    modifyStat(q.stat, -statLoss);
+                    addChronicleEntry(`El reloj de arena se agotó en "${q.title}" (-${statLoss} ${q.stat}).`, 'defeat');
+                    playSound('fail');
+                    changed = true;
+                } else if (state.activeTab === 'timed') {
+                    const el = document.getElementById(`countdown-${q.id}`);
+                    if (el) el.textContent = formatCountdown(remaining);
+                }
+            });
+
+            if (changed) {
+                updateHUD();
+                updateBadges();
+                saveStateToStorage();
+                if (state.activeTab === 'timed') renderQuests();
+                showToast('Un evento temporal ha caducado.', true);
+            }
+        }
+
+        function openTimedModal() {
+            playSound('click');
+            document.getElementById('timed-form').reset();
+            const defaultDate = new Date(Date.now() + 24 * 3600 * 1000);
+            const localISO = new Date(defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+            document.getElementById('timed-deadline').value = localISO;
+
+            const modal = document.getElementById('timed-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTimedModal() {
+            const modal = document.getElementById('timed-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveTimedQuest(e) {
+            e.preventDefault();
+            const title = document.getElementById('timed-title').value.trim();
+            const desc = document.getElementById('timed-desc').value.trim();
+            const deadlineVal = document.getElementById('timed-deadline').value;
+            const rank = document.getElementById('timed-rank').value;
+            const stat = document.getElementById('timed-stat').value;
+
+            const deadlineMs = new Date(deadlineVal).getTime();
+            if (!title || isNaN(deadlineMs)) return;
+            if (deadlineMs <= Date.now()) {
+                showToast('La fecha límite debe estar en el futuro.', true);
+                return;
+            }
+
+            state.timedQuests.unshift({
+                id: 'tq-' + Date.now(),
+                title,
+                desc,
+                rank,
+                stat,
+                deadline: deadlineMs,
+                completed: false,
+                failed: false
+            });
+
+            playSound('generate');
+            closeTimedModal();
+            updateBadges();
+            renderQuests();
+            saveStateToStorage();
+            showToast('Evento temporal convocado.');
+        }
+
+        // --- MAIN QUEST MODAL (CREATE / EDIT) ---
+        function openModal(questId = null) {
+            playSound('click');
+            const form = document.getElementById('quest-form');
+            form.reset();
+            document.getElementById('quest-id').value = '';
+            const subtasksContainer = document.getElementById('subtasks-inputs');
+            subtasksContainer.innerHTML = '';
+
+            if (questId) {
+                const q = state.mainQuests.find(item => item.id === questId);
+                if (!q) return;
+                document.getElementById('modal-title').textContent = 'Editar Gesta Principal';
+                document.getElementById('quest-id').value = q.id;
+                document.getElementById('quest-title').value = q.title;
+                document.getElementById('quest-desc').value = q.desc || '';
+                document.getElementById('quest-rank').value = q.rank;
+                document.getElementById('quest-stat').value = q.stat;
+
+                (q.subtasks || []).forEach(st => addSubtaskInput(st.text, st.done, st.id));
+            } else {
+                document.getElementById('modal-title').textContent = 'Forjar Gesta Principal';
+                addSubtaskInput();
+            }
+
+            const modal = document.getElementById('quest-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('quest-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function addSubtaskInput(value = '', done = false, existingId = null) {
+            const container = document.getElementById('subtasks-inputs');
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-2';
+            row.dataset.done = done ? 'true' : 'false';
+            row.dataset.subId = existingId || ('st-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
+            row.innerHTML = `
+                <input type="text" value="${escapeHTML(value)}" placeholder="Describe un hito de esta gesta..."
+                    class="flex-1 bg-abyss border border-iron focus:border-gold rounded-lg px-3 py-1.5 text-xs sm:text-sm text-gray-200 outline-none">
+                <button type="button" onclick="this.parentElement.remove()" class="p-1.5 text-gray-500 hover:text-crimson-glow" title="Quitar hito">
+                    <i class="fa-solid fa-trash-can text-xs"></i>
+                </button>
+            `;
+            container.appendChild(row);
+        }
+
+        function saveMainQuest(e) {
+            e.preventDefault();
+            const id = document.getElementById('quest-id').value;
+            const title = document.getElementById('quest-title').value.trim();
+            const desc = document.getElementById('quest-desc').value.trim();
+            const rank = document.getElementById('quest-rank').value;
+            const stat = document.getElementById('quest-stat').value;
+
+            if (!title) return;
+
+            const rows = document.querySelectorAll('#subtasks-inputs > div');
+            const subtasks = [];
+            rows.forEach(row => {
+                const input = row.querySelector('input');
+                const text = input ? input.value.trim() : '';
+                if (text) {
+                    subtasks.push({
+                        id: row.dataset.subId,
+                        text,
+                        done: row.dataset.done === 'true'
+                    });
+                }
+            });
+
+            if (id) {
+                const q = state.mainQuests.find(item => item.id === id);
+                if (q) {
+                    q.title = title;
+                    q.desc = desc;
+                    q.rank = rank;
+                    q.stat = stat;
+                    q.subtasks = subtasks;
+                }
+                showToast('Gesta principal actualizada.');
+            } else {
+                state.mainQuests.unshift({
+                    id: 'mq-' + Date.now(),
+                    title,
+                    desc,
+                    rank,
+                    stat,
+                    completed: false,
+                    subtasks
+                });
+                showToast('Nueva gesta principal sellada.');
+            }
+
+            playSound('generate');
+            closeModal();
+            updateBadges();
+            renderQuests();
+            saveStateToStorage();
+        }
+
+        // --- DELETE QUEST CONFIRMATION MODAL ---
+        let pendingDelete = null;
+
+        function requestDeleteQuest(id, type) {
+            playSound('click');
+            pendingDelete = { id, type };
+            const modal = document.getElementById('confirm-modal');
+            const confirmBtn = document.getElementById('confirm-delete-btn');
+            confirmBtn.onclick = executeDeleteQuest;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            pendingDelete = null;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function executeDeleteQuest() {
+            if (!pendingDelete) return;
+            const { id, type } = pendingDelete;
+            if (type === 'main') state.mainQuests = state.mainQuests.filter(q => q.id !== id);
+            else if (type === 'side') state.sideQuests = state.sideQuests.filter(q => q.id !== id);
+            else if (type === 'daily') state.dailyQuests = state.dailyQuests.filter(q => q.id !== id);
+            else if (type === 'timed') state.timedQuests = state.timedQuests.filter(q => q.id !== id);
+
+            playSound('fail');
+            closeConfirmModal();
+            updateBadges();
+            renderQuests();
+            saveStateToStorage();
+            showToast('Pergamino reducido a cenizas.');
+        }
+
+        // --- FREE TRAINING MODULE ---
+        function renderTrainingView() {
+            const grid = document.getElementById('quick-training-grid');
+            if (grid) {
+                grid.innerHTML = state.quickActions.map(action => {
+                    const meta = STAT_META[action.stat] || { icon: 'fa-bolt', color: '#c89d3c' };
+                    return `
+                        <div class="bg-abyss/90 border border-iron hover:border-gold-dark rounded-xl p-3.5 flex flex-col justify-between transition-all group relative">
+                            <button onclick="deleteQuickAction('${action.id}')" class="absolute top-2 right-2 text-gray-600 hover:text-crimson-glow text-xs p-1 opacity-70 group-hover:opacity-100" title="Eliminar acción">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                            <div>
+                                <div class="flex items-center gap-2 mb-2 pr-5">
+                                    <span class="w-8 h-8 rounded-lg bg-stone border border-iron flex items-center justify-center flex-shrink-0" style="color: ${meta.color}">
+                                        <i class="fa-solid ${meta.icon}"></i>
+                                    </span>
+                                    <h4 class="font-medieval text-sm font-bold text-gray-100 leading-snug">${escapeHTML(action.title)}</h4>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5 text-[11px] font-medieval mb-3">
+                                    <span class="px-1.5 py-0.5 rounded bg-stone border border-iron" style="color: ${meta.color}">+${action.statXp} ${action.stat}</span>
+                                    <span class="px-1.5 py-0.5 rounded bg-stone border border-iron text-gold-light">+${action.xp} XP</span>
+                                    ${action.gold > 0 ? `<span class="px-1.5 py-0.5 rounded bg-stone border border-iron text-amber-300">+${action.gold} Oro</span>` : ''}
+                                </div>
+                            </div>
+                            <button onclick="executeQuickAction('${action.id}')" class="w-full py-2.5 sm:py-2 px-3 rounded-lg bg-stone hover:bg-gold-dark/30 border border-gold-dark/60 text-gold-light font-medieval text-xs font-bold transition-all flex items-center justify-center gap-1.5 active:scale-95">
+                                <i class="fa-solid fa-bolt text-amber-400"></i> Realizar Entrenamiento
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const timerSelect = document.getElementById('timer-stat-select');
+            if (timerSelect && state.trainingTimer.stat) {
+                timerSelect.value = state.trainingTimer.stat;
+            }
+            updateTrainingTimerUI();
+        }
+
+        function executeQuickAction(id) {
+            const action = state.quickActions.find(a => a.id === id);
+            if (!action) return;
+
+            state.gold += (action.gold || 0);
+            gainXP(action.xp || 0);
+            modifyStat(action.stat, action.statXp || 0);
+            recordDailyActivity({
+                xp: action.xp || 0,
+                gold: action.gold || 0,
+                statName: action.stat,
+                statXp: action.statXp || 0,
+                completions: 1
+            });
+            addChronicleEntry(`Entrenamiento libre: "${action.title}" (+${action.statXp} ${action.stat}, +${action.xp} XP).`, 'victory');
+            playSound('complete');
+            saveStateToStorage();
+            showToast(`+${action.statXp} ${action.stat} | +${action.xp} XP`);
+        }
+
+        function openTrainingModal() {
+            playSound('click');
+            document.getElementById('training-action-form').reset();
+            const modal = document.getElementById('training-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTrainingModal() {
+            const modal = document.getElementById('training-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveQuickTrainingAction(e) {
+            e.preventDefault();
+            const title = document.getElementById('ta-title').value.trim();
+            const stat = document.getElementById('ta-stat').value;
+            const statXp = parseInt(document.getElementById('ta-stat-xp').value, 10) || 20;
+            const xp = parseInt(document.getElementById('ta-xp').value, 10) || 15;
+            const gold = parseInt(document.getElementById('ta-gold').value, 10) || 0;
+
+            if (!title) return;
+            state.quickActions.push({
+                id: 'qa-' + Date.now(),
+                title,
+                stat,
+                statXp,
+                xp,
+                gold
+            });
+
+            playSound('generate');
+            closeTrainingModal();
+            renderTrainingView();
+            saveStateToStorage();
+            showToast('Acción de entrenamiento añadida.');
+        }
+
+        function deleteQuickAction(id) {
+            state.quickActions = state.quickActions.filter(a => a.id !== id);
+            playSound('click');
+            renderTrainingView();
+            saveStateToStorage();
+            showToast('Acción eliminada.');
+        }
+
+        function submitSpontaneousDeed(e) {
+            e.preventDefault();
+            const titleInput = document.getElementById('deed-title');
+            const stat = document.getElementById('deed-stat').value;
+            const intensity = document.getElementById('deed-intensity').value;
+            const title = titleInput.value.trim();
+            if (!title) return;
+
+            const scale = {
+                light: { statXp: 15, xp: 10, gold: 4, label: 'Ligera' },
+                moderate: { statXp: 35, xp: 25, gold: 10, label: 'Moderada' },
+                intense: { statXp: 70, xp: 50, gold: 20, label: 'Intensa' }
+            }[intensity] || { statXp: 35, xp: 25, gold: 10, label: 'Moderada' };
+
+            state.gold += scale.gold;
+            gainXP(scale.xp);
+            modifyStat(stat, scale.statXp);
+            recordDailyActivity({
+                xp: scale.xp,
+                gold: scale.gold,
+                statName: stat,
+                statXp: scale.statXp,
+                completions: 1
+            });
+            addChronicleEntry(`Hazaña espontánea (${scale.label}): "${title}" (+${scale.statXp} ${stat}, +${scale.xp} XP).`, 'victory');
+            playSound('complete');
+            titleInput.value = '';
+            saveStateToStorage();
+            showToast(`¡Hazaña inscrita! +${scale.statXp} ${stat} y +${scale.xp} XP`);
+        }
+
+        // --- FOCUS / TRAINING LIVE TIMER ---
+        function formatTimerHMS(totalSec) {
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = totalSec % 60;
+            const pad = n => String(n).padStart(2, '0');
+            return `${pad(h)}:${pad(m)}:${pad(s)}`;
+        }
+
+        function updateTrainingTimerUI() {
+            const display = document.getElementById('training-timer-display');
+            const preview = document.getElementById('training-reward-preview');
+            const badge = document.getElementById('timer-status-badge');
+            const startBtn = document.getElementById('timer-start-btn');
+
+            const sec = state.trainingTimer.elapsedSeconds || 0;
+            const earnedPoints = Math.floor(sec / 120);
+
+            if (display) display.textContent = formatTimerHMS(sec);
+            if (preview) {
+                preview.textContent = `Recompensa acumulada: +${earnedPoints} ${state.trainingTimer.stat} | +${earnedPoints} XP`;
+            }
+            if (badge) {
+                if (state.trainingTimer.running) {
+                    badge.textContent = 'En progreso';
+                    badge.className = 'px-2 py-0.5 text-[11px] font-medieval rounded bg-emerald/20 border border-emerald text-emerald';
+                } else {
+                    badge.textContent = sec > 0 ? 'Pausado' : 'En reposo';
+                    badge.className = 'px-2 py-0.5 text-[11px] font-medieval rounded bg-stone border border-iron text-gray-400';
+                }
+            }
+            if (startBtn) {
+                if (state.trainingTimer.running) {
+                    startBtn.innerHTML = '<i class="fa-solid fa-pause"></i> Pausar';
+                    startBtn.className = 'flex-1 min-w-[140px] py-3 px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500 text-amber-300 font-medieval font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5';
+                } else {
+                    startBtn.innerHTML = '<i class="fa-solid fa-play"></i> Iniciar Entrenamiento';
+                    startBtn.className = 'flex-1 min-w-[140px] py-3 px-3 rounded-lg bg-emerald/20 hover:bg-emerald/30 border border-emerald text-emerald font-medieval font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5';
+                }
+            }
+        }
+
+        function tickTrainingTimer() {
+            if (!state.trainingTimer.running) return;
+            const now = Date.now();
+            const delta = Math.max(1, Math.floor((now - (state.trainingTimer.lastTick || now)) / 1000));
+            state.trainingTimer.elapsedSeconds += delta;
+            state.trainingTimer.lastTick = now;
+            if (state.activeTab === 'training') {
+                updateTrainingTimerUI();
+            }
+        }
+
+        function setTimerStat(val) {
+            state.trainingTimer.stat = val;
+            updateTrainingTimerUI();
+            saveStateToStorage();
+        }
+
+        function toggleTrainingTimer() {
+            playSound('click');
+            if (state.trainingTimer.running) {
+                tickTrainingTimer();
+                state.trainingTimer.running = false;
+                state.trainingTimer.lastTick = null;
+            } else {
+                state.trainingTimer.running = true;
+                state.trainingTimer.lastTick = Date.now();
+            }
+            updateTrainingTimerUI();
+            saveStateToStorage();
+        }
+
+        function simulateTenMinutes() {
+            playSound('click');
+            state.trainingTimer.elapsedSeconds += 600;
+            updateTrainingTimerUI();
+            saveStateToStorage();
+            showToast('Simulados +10 minutos de enfoque.');
+        }
+
+        function resetTrainingTimer() {
+            playSound('click');
+            state.trainingTimer.running = false;
+            state.trainingTimer.elapsedSeconds = 0;
+            state.trainingTimer.lastTick = null;
+            updateTrainingTimerUI();
+            saveStateToStorage();
+            showToast('Cronómetro restablecido a 00:00:00.');
+        }
+
+        function claimTrainingSession() {
+            if (state.trainingTimer.running) {
+                tickTrainingTimer();
+            }
+            const sec = state.trainingTimer.elapsedSeconds || 0;
+            const points = Math.floor(sec / 120);
+            if (points <= 0) {
+                showToast('Necesitas al menos 2 minutos completos para reclamar recompensa.', true);
+                return;
+            }
+
+            const stat = state.trainingTimer.stat || 'Intelecto';
+            const mins = Math.floor(sec / 60);
+
+            state.trainingTimer.running = false;
+            state.trainingTimer.elapsedSeconds = 0;
+            state.trainingTimer.lastTick = null;
+
+            gainXP(points);
+            modifyStat(stat, points);
+            recordDailyActivity({
+                xp: points,
+                gold: 0,
+                statName: stat,
+                statXp: points,
+                completions: 1
+            });
+            addChronicleEntry(`Sesión de enfoque (${mins} min) en ${stat} (+${points} ${stat}, +${points} XP).`, 'victory');
+            playSound('complete');
+            updateTrainingTimerUI();
+            saveStateToStorage();
+            showToast(`¡Sesión reclamada! +${points} ${stat} y +${points} XP`);
+        }
+
+        // --- EXPORT & IMPORT CODEX JSON ---
+        function exportUserData() {
+            playSound('click');
+            const statDetails = {};
+            Object.entries(state.stats).forEach(([name, totalXp]) => {
+                const info = getStatRankInfo(totalXp);
+                statDetails[name] = {
+                    totalXp,
+                    rank: info.rank,
+                    title: info.title,
+                    progressPct: info.progressPct
+                };
+            });
+
+            const exportPayload = {
+                codexVersion: '1.0',
+                exportedAt: new Date().toISOString(),
+                character: {
+                    level: state.level,
+                    xp: state.xp,
+                    xpToNext: state.xpToNext,
+                    gold: state.gold,
+                    archetype: getArchetypeTitle(),
+                    stats: statDetails
+                },
+                preferences: {
+                    soundEnabled,
+                    sideStatFilter: state.sideStatFilter
+                },
+                quests: {
+                    mainQuests: state.mainQuests,
+                    sideQuests: state.sideQuests,
+                    dailyQuests: state.dailyQuests,
+                    timedQuests: state.timedQuests
+                },
+                training: {
+                    quickActions: state.quickActions
+                },
+                dailyProgress: state.dailyProgress || {},
+                chronicle: state.chronicle
+            };
+
+            const jsonStr = JSON.stringify(exportPayload, null, 2);
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `codice-caminante-${dateStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('Códice sellado y exportado en JSON.', true);
+        }
+
+        function triggerImportCodex() {
+            playSound('click');
+            const input = document.getElementById('import-codex-input');
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        }
+
+        function handleImportCodexFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (!data || !data.character) {
+                        showToast('El pergamino seleccionado no es un Códice válido.', true);
+                        return;
+                    }
+
+                    state.level = Number(data.character.level) || 1;
+                    state.xp = Number(data.character.xp) || 0;
+                    state.xpToNext = Number(data.character.xpToNext) || 100;
+                    state.gold = Number(data.character.gold) || 0;
+
+                    if (data.character.stats) {
+                        Object.keys(state.stats).forEach(k => {
+                            const entry = data.character.stats[k];
+                            if (typeof entry === 'number') {
+                                state.stats[k] = entry;
+                            } else if (entry && typeof entry.totalXp === 'number') {
+                                state.stats[k] = entry.totalXp;
+                            }
+                        });
+                    }
+
+                    if (data.preferences) {
+                        if (typeof data.preferences.soundEnabled === 'boolean') {
+                            soundEnabled = data.preferences.soundEnabled;
+                        }
+                        if (data.preferences.sideStatFilter) {
+                            state.sideStatFilter = data.preferences.sideStatFilter;
+                        }
+                    }
+
+                    if (data.quests) {
+                        if (Array.isArray(data.quests.mainQuests)) state.mainQuests = data.quests.mainQuests;
+                        if (Array.isArray(data.quests.sideQuests)) state.sideQuests = data.quests.sideQuests;
+                        if (Array.isArray(data.quests.dailyQuests)) state.dailyQuests = data.quests.dailyQuests;
+                        if (Array.isArray(data.quests.timedQuests)) state.timedQuests = data.quests.timedQuests;
+                    }
+
+                    if (data.training && Array.isArray(data.training.quickActions)) {
+                        state.quickActions = data.training.quickActions;
+                    }
+
+                    if (Array.isArray(data.chronicle)) state.chronicle = data.chronicle;
+                    if (data.dailyProgress && typeof data.dailyProgress === 'object') {
+                        state.dailyProgress = data.dailyProgress;
+                    }
+
+                    updateHUD();
+                    updateBadges();
+                    switchTab(state.activeTab || 'stats');
+                    saveStateToStorage();
+                    playSound('levelup');
+                    showToast('¡Códice invocado y restaurado con éxito!', true);
+                } catch (err) {
+                    showToast('Error al leer el archivo JSON del Códice.', true);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function openResetStatsModal() {
+            playSound('click');
+            const modal = document.getElementById('reset-stats-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetStatsModal() {
+            const modal = document.getElementById('reset-stats-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetStatsDemo() {
+            state.stats = { 'Fuerza': 60, 'Intelecto': 60, 'Sabiduría': 60, 'Carisma': 60 };
+            addChronicleEntry('Los cuatro pilares del alma han sido purgados y equilibrados.', 'levelup');
+            playSound('generate');
+            closeResetStatsModal();
+            renderStatsView();
+            saveStateToStorage();
+            showToast('Atributos equilibrados con éxito.', true);
+        }
+
+        // --- STATS & D3.JS RADAR CHART ---
+        function renderStatsView() {
+            const archetypeBadge = document.getElementById('archetype-badge');
+            if (archetypeBadge) {
+                archetypeBadge.textContent = `Clase: ${getArchetypeTitle()}`;
+            }
+            renderStatBars();
+            renderChronicle();
+            renderRadarChart();
+            renderDailyWeeklyProgress();
+        }
+
+        function renderStatBars() {
+            const container = document.getElementById('stat-bars-list');
+            if (!container) return;
+
+            container.innerHTML = Object.entries(STAT_META).map(([statName, meta]) => {
+                const totalXp = state.stats[statName] || 0;
+                const info = getStatRankInfo(totalXp);
+                const nextGoalText = info.isMaxed
+                    ? `${totalXp.toLocaleString()} XP (Cima S alcanzada)`
+                    : `${info.currentInTier.toLocaleString()} / ${info.span.toLocaleString()} XP para sig. rango`;
+
+                return `
+                    <div class="bg-abyss/80 border border-iron rounded-lg p-3">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-md bg-stone border border-iron flex items-center justify-center" style="color: ${meta.color}">
+                                    <i class="fa-solid ${meta.icon}"></i>
+                                </span>
+                                <div>
+                                    <div class="font-medieval text-sm font-bold text-gray-100 leading-tight">${statName}</div>
+                                    <div class="font-lore text-[11px] text-gray-400">${meta.desc}</div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 text-xs font-medieval font-bold border rounded ${info.badge} whitespace-nowrap">
+                                Rango ${info.rank} · ${info.title}
+                            </span>
+                        </div>
+                        <div class="w-full h-2 bg-stone rounded-full overflow-hidden border border-iron/80 my-1.5">
+                            <div class="h-full rounded-full transition-all duration-500" style="width: ${info.progressPct}%; background-color: ${meta.color}"></div>
+                        </div>
+                        <div class="flex justify-between text-[11px] font-medieval text-gray-400">
+                            <span>Total: <strong class="text-gray-200">${totalXp.toLocaleString()} XP</strong></span>
+                            <span>${nextGoalText} (${info.progressPct}%)</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderDailyWeeklyProgress() {
+            const progressMap = state.dailyProgress || {};
+            const todayKey = getTodayKey();
+            const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+            const last7Days = [];
+            for (let offset = 6; offset >= 0; offset--) {
+                const d = new Date();
+                d.setDate(d.getDate() - offset);
+                const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const raw = progressMap[key] || { xp: 0, gold: 0, completions: 0, stats: { Fuerza: 0, Intelecto: 0, Sabiduría: 0, Carisma: 0 } };
+                const statSum = Object.values(raw.stats || {}).reduce((acc, v) => acc + (Number(v) || 0), 0);
+                const totalEffortXp = (Number(raw.xp) || 0) + statSum;
+
+                last7Days.push({
+                    key,
+                    label: offset === 0 ? 'Hoy' : dayNames[d.getDay()],
+                    dateShort: `${d.getDate()}/${d.getMonth() + 1}`,
+                    isToday: offset === 0,
+                    generalXp: Number(raw.xp) || 0,
+                    statSum,
+                    totalEffortXp,
+                    gold: Number(raw.gold) || 0,
+                    completions: Number(raw.completions) || 0,
+                    stats: raw.stats || { Fuerza: 0, Intelecto: 0, Sabiduría: 0, Carisma: 0 }
+                });
+            }
+
+            const todayData = last7Days[last7Days.length - 1];
+            const weekTotalXp = last7Days.reduce((acc, d) => acc + d.totalEffortXp, 0);
+            const weekAvgXp = Math.round(weekTotalXp / 7);
+            const weekCompletions = last7Days.reduce((acc, d) => acc + d.completions, 0);
+
+            const weekStatTotals = { Fuerza: 0, Intelecto: 0, Sabiduría: 0, Carisma: 0 };
+            last7Days.forEach(d => {
+                Object.keys(weekStatTotals).forEach(statName => {
+                    weekStatTotals[statName] += Number(d.stats[statName]) || 0;
+                });
+            });
+
+            let topStatName = '—';
+            let topStatVal = 0;
+            Object.entries(weekStatTotals).forEach(([k, v]) => {
+                if (v > topStatVal) {
+                    topStatVal = v;
+                    topStatName = k;
+                }
+            });
+
+            let streak = 0;
+            const cursor = new Date();
+            const todayEntry = progressMap[todayKey];
+            const todayActive = todayEntry && ((todayEntry.xp || 0) > 0 || (todayEntry.completions || 0) > 0);
+            if (!todayActive) {
+                cursor.setDate(cursor.getDate() - 1);
+            }
+            for (let i = 0; i < 365; i++) {
+                const k = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+                const entry = progressMap[k];
+                const active = entry && ((entry.xp || 0) > 0 || (entry.completions || 0) > 0 || Object.values(entry.stats || {}).some(v => v > 0));
+                if (active) {
+                    streak++;
+                    cursor.setDate(cursor.getDate() - 1);
+                } else {
+                    break;
+                }
+            }
+
+            const streakEl = document.getElementById('streak-badge');
+            if (streakEl) streakEl.innerHTML = `<i class="fa-solid fa-fire text-amber-400"></i> Racha: ${streak} ${streak === 1 ? 'día' : 'días'}`;
+
+            const todayXpEl = document.getElementById('kpi-today-xp');
+            const todaySubEl = document.getElementById('kpi-today-sub');
+            const weekXpEl = document.getElementById('kpi-week-xp');
+            const weekAvgEl = document.getElementById('kpi-week-avg');
+            const weekQuestsEl = document.getElementById('kpi-week-quests');
+            const todayGoldEl = document.getElementById('kpi-today-gold');
+            const topStatEl = document.getElementById('kpi-week-top-stat');
+            const topStatXpEl = document.getElementById('kpi-week-top-stat-xp');
+
+            if (todayXpEl) todayXpEl.textContent = `+${todayData.totalEffortXp.toLocaleString()} XP`;
+            if (todaySubEl) todaySubEl.textContent = `${todayData.completions} ${todayData.completions === 1 ? 'hazaña completada' : 'hazañas completadas'}`;
+            if (weekXpEl) weekXpEl.textContent = `+${weekTotalXp.toLocaleString()} XP`;
+            if (weekAvgEl) weekAvgEl.textContent = `Promedio: ${weekAvgXp.toLocaleString()} XP/día`;
+            if (weekQuestsEl) weekQuestsEl.textContent = weekCompletions.toLocaleString();
+            if (todayGoldEl) todayGoldEl.textContent = `Oro hoy: +${todayData.gold.toLocaleString()}`;
+            if (topStatEl) topStatEl.textContent = topStatVal > 0 ? topStatName : 'Sin actividad';
+            if (topStatXpEl) topStatXpEl.textContent = `+${topStatVal.toLocaleString()} pts esta semana`;
+
+            const barsContainer = document.getElementById('weekly-progress-bars');
+            if (barsContainer) {
+                const maxVal = Math.max(50, ...last7Days.map(d => d.totalEffortXp));
+                barsContainer.innerHTML = last7Days.map(day => {
+                    const heightPct = day.totalEffortXp > 0
+                        ? Math.max(10, Math.round((day.totalEffortXp / maxVal) * 100))
+                        : 4;
+                    const barColor = day.isToday
+                        ? 'bg-gradient-to-t from-gold-dark to-gold border border-gold-light'
+                        : day.totalEffortXp > 0
+                        ? 'bg-gradient-to-t from-blue-900 to-arcane border border-blue-400/50'
+                        : 'bg-stone/70 border border-iron';
+
+                    return `
+                        <div class="flex flex-col items-center justify-end h-full group" title="${day.label} (${day.dateShort}): +${day.totalEffortXp} XP total | ${day.completions} hazañas">
+                            <span class="text-[10px] font-mono ${day.isToday ? 'text-gold-light font-bold' : 'text-gray-400'} mb-1">
+                                ${day.totalEffortXp > 0 ? day.totalEffortXp : '0'}
+                            </span>
+                            <div class="w-full max-w-[34px] flex-1 flex items-end justify-center">
+                                <div class="w-full rounded-t-md transition-all duration-500 ${barColor}" style="height: ${heightPct}%"></div>
+                            </div>
+                            <span class="font-medieval text-[11px] mt-1.5 ${day.isToday ? 'text-gold-light font-bold' : 'text-gray-400'}">
+                                ${day.label}
+                            </span>
+                            <span class="text-[9px] text-gray-500">${day.dateShort}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const breakdownEl = document.getElementById('today-stat-breakdown');
+            if (breakdownEl) {
+                const todayStatMax = Math.max(25, ...Object.values(todayData.stats || {}));
+                breakdownEl.innerHTML = Object.entries(STAT_META).map(([statName, meta]) => {
+                    const val = Number(todayData.stats[statName]) || 0;
+                    const pct = Math.min(100, Math.round((val / todayStatMax) * 100));
+                    return `
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-medieval text-gray-300 flex items-center gap-1.5">
+                                    <i class="fa-solid ${meta.icon}" style="color: ${meta.color}"></i> ${statName}
+                                </span>
+                                <span class="font-mono text-gray-200 font-semibold">+${val} pts</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-stone rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background-color: ${meta.color}"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function renderRadarChart() {
+            const container = document.getElementById('radar-chart-container');
+            if (!container || typeof d3 === 'undefined') return;
+            container.innerHTML = '';
+
+            const measuredWidth = container.getBoundingClientRect().width || container.clientWidth || 340;
+            const size = Math.max(260, Math.min(measuredWidth, 360));
+            const margin = 56;
+            const radius = (size / 2) - margin;
+            const axes = Object.keys(state.stats);
+            const totalAxes = axes.length;
+            const angleSlice = (Math.PI * 2) / totalAxes;
+
+            const svg = d3.select(container)
+                .append('svg')
+                .attr('viewBox', `0 0 ${size} ${size}`)
+                .attr('class', 'w-full h-full max-w-[360px] max-h-[360px] overflow-visible')
+                .append('g')
+                .attr('transform', `translate(${size / 2}, ${size / 2})`);
+
+            const levels = 7;
+            for (let level = 1; level <= levels; level++) {
+                const r = (radius / levels) * level;
+                const isHighestRing = level === levels;
+                svg.append('circle')
+                    .attr('r', r)
+                    .attr('fill', isHighestRing ? 'rgba(200, 157, 60, 0.04)' : 'none')
+                    .attr('stroke', isHighestRing ? '#856218' : '#2e2938')
+                    .attr('stroke-dasharray', isHighestRing ? 'none' : '3,3');
+
+                const tierLabel = RANK_TIERS[level - 1].rank;
+                svg.append('text')
+                    .attr('x', 5)
+                    .attr('y', -r + 3)
+                    .attr('fill', isHighestRing ? '#f3d078' : '#716a7d')
+                    .style('font-size', '9px')
+                    .style('font-family', 'Cinzel, serif')
+                    .style('font-weight', 'bold')
+                    .text(tierLabel);
+            }
+
+            axes.forEach((axis, i) => {
+                const angle = i * angleSlice - Math.PI / 2;
+                const x = radius * Math.cos(angle);
+                const y = radius * Math.sin(angle);
+
+                svg.append('line')
+                    .attr('x1', 0)
+                    .attr('y1', 0)
+                    .attr('x2', x)
+                    .attr('y2', y)
+                    .attr('stroke', '#3a3246')
+                    .attr('stroke-width', 1.5);
+
+                const labelRadius = radius + 28;
+                const lx = labelRadius * Math.cos(angle);
+                const ly = labelRadius * Math.sin(angle);
+                const rankInfo = getStatRankInfo(state.stats[axis]);
+
+                svg.append('text')
+                    .attr('x', lx)
+                    .attr('y', ly)
+                    .attr('text-anchor', 'middle')
+                    .attr('dominant-baseline', 'middle')
+                    .attr('fill', STAT_META[axis].color)
+                    .style('font-family', 'Cinzel, serif')
+                    .style('font-size', '12px')
+                    .style('font-weight', 'bold')
+                    .text(`${axis}`);
+
+                svg.append('text')
+                    .attr('x', lx)
+                    .attr('y', ly + 13)
+                    .attr('text-anchor', 'middle')
+                    .attr('dominant-baseline', 'middle')
+                    .attr('fill', '#e2dcd5')
+                    .style('font-family', 'Cinzel, serif')
+                    .style('font-size', '10px')
+                    .text(`[Rango ${rankInfo.rank} · ${state.stats[axis]}]`);
+            });
+
+            const points = axes.map((axis, i) => {
+                const rankInfo = getStatRankInfo(state.stats[axis]);
+                const val = rankInfo.radarNormalized / levels;
+                const angle = i * angleSlice - Math.PI / 2;
+                return [
+                    radius * val * Math.cos(angle),
+                    radius * val * Math.sin(angle)
+                ];
+            });
+
+            const lineGenerator = d3.line().curve(d3.curveLinearClosed);
+
+            svg.append('path')
+                .datum(points)
+                .attr('d', lineGenerator)
+                .attr('fill', 'rgba(200, 157, 60, 0.28)')
+                .attr('stroke', '#f3d078')
+                .attr('stroke-width', 2.5);
+
+            points.forEach((pt, i) => {
+                svg.append('circle')
+                    .attr('cx', pt[0])
+                    .attr('cy', pt[1])
+                    .attr('r', 5)
+                    .attr('fill', STAT_META[axes[i]].color)
+                    .attr('stroke', '#0a090d')
+                    .attr('stroke-width', 2);
+            });
+        }
+    </script>
+</body>
+</html>
