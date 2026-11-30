@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -1187,7 +1188,7 @@
                 generateDailyQuests(false);
                 saveStateToStorage();
             } else {
-                if (!state.sideQuests || state.sideQuests.length === 0) generateSideQuests(false);
+                ensureSideQuestsCoverage();
                 if (!state.dailyQuests || state.dailyQuests.length === 0) generateDailyQuests(false);
             }
 
@@ -1425,6 +1426,8 @@
         // =========================================================================
         // 7. QUESTS LOGIC (MAIN, SIDE, DAILY, TIMED)
         // =========================================================================
+        const ALL_STATS = ['Fuerza', 'Intelecto', 'Sabiduría', 'Carisma'];
+
         function shuffleArray(arr) {
             const copy = [...arr];
             for (let i = copy.length - 1; i > 0; i--) {
@@ -1434,34 +1437,73 @@
             return copy;
         }
 
+        function pickSideQuestForStat(statName, excludeTitles = []) {
+            const statPool = SIDE_QUEST_POOL.filter(q => q.stat === statName);
+            if (statPool.length === 0) return null;
+
+            const filteredPool = statPool.filter(q => !excludeTitles.includes(q.title));
+            const candidates = filteredPool.length > 0 ? filteredPool : statPool;
+            const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+
+            return {
+                id: `sq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                title: chosen.title,
+                desc: chosen.desc,
+                rank: chosen.rank,
+                stat: chosen.stat,
+                completed: false,
+                failed: false
+            };
+        }
+
+        function ensureSideQuestsCoverage() {
+            if (!Array.isArray(state.sideQuests)) state.sideQuests = [];
+            // Side quests cannot stay failed or completed; keep only active ones
+            state.sideQuests = state.sideQuests.filter(q => !q.completed && !q.failed);
+
+            ALL_STATS.forEach(statName => {
+                const hasStat = state.sideQuests.some(q => q.stat === statName);
+                if (!hasStat) {
+                    const existingTitles = state.sideQuests.map(q => q.title);
+                    const replacement = pickSideQuestForStat(statName, existingTitles);
+                    if (replacement) state.sideQuests.push(replacement);
+                }
+            });
+        }
+
         function setSideStatFilter(val) {
             state.sideStatFilter = val;
-            generateSideQuests(true);
+            ensureSideQuestsCoverage();
+            saveStateToStorage();
+            if (state.activeTab === 'side') renderQuests();
         }
 
         function generateSideQuests(notify = true) {
             const filter = state.sideStatFilter || 'all';
-            const pool = filter === 'all'
-                ? SIDE_QUEST_POOL
-                : SIDE_QUEST_POOL.filter(q => q.stat === filter);
+            const currentTitles = (state.sideQuests || []).map(q => q.title);
 
-            const selected = shuffleArray(pool).slice(0, 3);
-            state.sideQuests = selected.map((item, idx) => ({
-                id: `sq-${Date.now()}-${idx}`,
-                title: item.title,
-                desc: item.desc,
-                rank: item.rank,
-                stat: item.stat,
-                completed: false,
-                failed: false
-            }));
+            if (filter === 'all') {
+                state.sideQuests = ALL_STATS
+                    .map(statName => pickSideQuestForStat(statName, currentTitles))
+                    .filter(Boolean);
+            } else {
+                ensureSideQuestsCoverage();
+                state.sideQuests = state.sideQuests.map(q => {
+                    if (q.stat === filter) {
+                        return pickSideQuestForStat(filter, [q.title, ...currentTitles]) || q;
+                    }
+                    return q;
+                });
+            }
 
             updateBadges();
             saveStateToStorage();
             if (state.activeTab === 'side') renderQuests();
             if (notify) {
                 playSound('generate');
-                showToast(filter === 'all' ? 'Nuevos contratos convocados en el tablón.' : `Contratos de ${filter} convocados.`);
+                showToast(filter === 'all'
+                    ? 'Nuevos contratos convocados para los 4 pilares.'
+                    : `Contrato de ${filter} renovado en el tablón.`);
             }
         }
 
@@ -1548,16 +1590,13 @@
             const container = document.getElementById('quests-container');
             if (!container) return;
             const type = state.activeTab;
-            const list = getQuestList(type);
+            let list = getQuestList(type);
 
-            if (!list || list.length === 0) {
-                container.innerHTML = `
-                    <div class="bg-obsidian/80 rounded-xl p-8 text-center ornate-border">
-                        <i class="fa-solid fa-scroll text-3xl text-gray-600 mb-3"></i>
-                        <p class="font-medieval text-gray-400">No hay pergaminos activos en esta sección.</p>
-                    </div>
-                `;
-                return;
+            if (type === 'side') {
+                ensureSideQuestsCoverage();
+                list = state.sideStatFilter && state.sideStatFilter !== 'all'
+                    ? state.sideQuests.filter(q => q.stat === state.sideStatFilter)
+                    : state.sideQuests;
             }
 
             container.innerHTML = list.map(q => {
@@ -1653,7 +1692,7 @@
                                         <i class="fa-solid fa-pen-to-square"></i>
                                     </button>
                                 ` : ''}
-                                ${!isDone && !isFailed ? `
+                                ${type !== 'side' && !isDone && !isFailed ? `
                                     <button onclick="failQuest('${q.id}', '${type}')" class="w-9 h-9 rounded-lg bg-stone hover:bg-crimson/30 text-gray-400 hover:text-crimson-glow transition-colors flex items-center justify-center" title="Declarar misión fallida">
                                         <i class="fa-solid fa-skull-crossbones"></i>
                                     </button>
@@ -1671,10 +1710,37 @@
 
         function toggleQuestComplete(id, type) {
             const list = getQuestList(type);
-            const q = list.find(item => item.id === id);
+            const idx = list.findIndex(item => item.id === id);
+            if (idx === -1) return;
+            const q = list[idx];
             if (!q || q.failed) return;
 
             const rewards = getQuestRewards(q, type);
+
+            // Side quests immediately grant rewards and are replaced by another quest of the same stat
+            if (type === 'side') {
+                state.gold += rewards.gold;
+                gainXP(rewards.xp);
+                modifyStat(q.stat, rewards.statXp);
+                recordDailyActivity({ xp: rewards.xp, gold: rewards.gold, statName: q.stat, statXp: rewards.statXp, completions: 1 });
+                addChronicleEntry(`Completaste el contrato "${q.title}" (+${rewards.xp} XP, +${rewards.statXp} ${q.stat}).`, 'victory');
+                playSound('complete');
+
+                const excludeTitles = state.sideQuests.map(item => item.title);
+                const replacement = pickSideQuestForStat(q.stat, excludeTitles);
+                if (replacement) {
+                    state.sideQuests[idx] = replacement;
+                } else {
+                    state.sideQuests.splice(idx, 1);
+                    ensureSideQuestsCoverage();
+                }
+
+                showToast(`¡Contrato cumplido! +${rewards.xp} XP y +${rewards.statXp} ${q.stat}. Nuevo contrato de ${q.stat} asignado.`);
+                updateBadges();
+                renderQuests();
+                saveStateToStorage();
+                return;
+            }
 
             if (!q.completed) {
                 q.completed = true;
@@ -1728,6 +1794,7 @@
         }
 
         function failQuest(id, type) {
+            if (type === 'side') return;
             const list = getQuestList(type);
             const q = list.find(item => item.id === id);
             if (!q || q.completed || q.failed) return;
@@ -1906,15 +1973,31 @@
             btn.onclick = function () {
                 if (!pendingDelete) return;
                 const { id: qId, type: qType } = pendingDelete;
+                let toastText = 'Pergamino eliminado.';
+
                 if (qType === 'main') state.mainQuests = state.mainQuests.filter(q => q.id !== qId);
-                if (qType === 'side') state.sideQuests = state.sideQuests.filter(q => q.id !== qId);
+                if (qType === 'side') {
+                    const idx = state.sideQuests.findIndex(q => q.id === qId);
+                    if (idx !== -1) {
+                        const removed = state.sideQuests[idx];
+                        const excludeTitles = state.sideQuests.map(item => item.title);
+                        const replacement = pickSideQuestForStat(removed.stat, excludeTitles);
+                        if (replacement) {
+                            state.sideQuests[idx] = replacement;
+                            toastText = `Contrato de ${removed.stat} reemplazado por uno nuevo.`;
+                        } else {
+                            state.sideQuests.splice(idx, 1);
+                            ensureSideQuestsCoverage();
+                        }
+                    }
+                }
                 if (qType === 'daily') state.dailyQuests = state.dailyQuests.filter(q => q.id !== qId);
                 if (qType === 'timed') state.timedQuests = state.timedQuests.filter(q => q.id !== qId);
                 closeConfirmModal();
                 updateBadges();
                 renderQuests();
                 saveStateToStorage();
-                showToast('Pergamino eliminado.');
+                showToast(toastText);
             };
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -2532,6 +2615,7 @@
                     if (Array.isArray(data.chronicle)) state.chronicle = data.chronicle;
                     if (data.dailyProgress && typeof data.dailyProgress === 'object') state.dailyProgress = data.dailyProgress;
 
+                    ensureSideQuestsCoverage();
                     updateSoundUI();
                     updateHUD();
                     updateBadges();
@@ -2593,3 +2677,4 @@
     </script>
 </body>
 </html>
+```
